@@ -21,11 +21,9 @@ export function act(S, r, type, x, solo) {
   const play_ = S.st === 'p1' || S.st === 'p2' || S.st === 'p3' || S.st === 'p4';
   if (type === 'start' && S.st === 'lobby') return play(S, 'c1');
   if (type === 'next' && S.st === 'scene' && x === S.sc + S.i) {
-    if (!S.ok.includes(r)) S.ok += r;
-    if (!solo && S.ok.length < 2) return;
     return step(S);
   }
-  if (type === 'skip' && S.st === 'scene' && x === S.sc) { if (!S.ok.includes('S' + r)) S.ok += 'S' + r; if (solo || (S.ok.includes('Sc') && S.ok.includes('Se'))) { S.i = SCENES[S.sc].lines.length - 1; step(S); } return; }
+  if (type === 'skip' && S.st === 'scene' && x === S.sc) { S.i = SCENES[S.sc].lines.length - 1; step(S); return; }
   if (type === 'retry' && S.st === 'bad') { S.st = 'p3'; S.hold = 0; return; }
   if (type === 'again' && S.st === 'end') { const a = S.a, ev = S.ev[0], v = S.v; Object.assign(S, fresh(), { a, v, ev: [ev, ''] }); return; }
   if (!play_) return;
