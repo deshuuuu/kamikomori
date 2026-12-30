@@ -46,6 +46,7 @@ export function act(S, r, type, x, solo) {
     if (type === 'seen') return first(S, 'seen');
     if (type === 'shot' && !S.e1) { S.e1 = 1; say(S, 'ev1'); return; }
     if (type === 'peel' && r === 'c' && !S.pk[x]) {
+      if (!S.nd) return say(S, S.pc.every((p) => p === 2) ? 'early2' : 'early'); // 쪽지를 맞추기 전에는 떼지 못한다
       if (!S.tip1) { S.tip1 = 1; return; }
       if (S.tl[x] === S.seq) { S.pk[x] = 1; S.seq++; if (S.seq === 4) { S.inn = 1; S.st = 'p2'; say(S, 'open'); } else if (S.seq === 1) say(S, 'peel'); else say(S, ''); }
       else { S.pk = [0, 0, 0, 0]; S.seq = 0; say(S, 'hot'); } return;
