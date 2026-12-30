@@ -4,7 +4,7 @@ import { fresh, act, tick, stage, SLICE } from './rules.js';
 import { makeLobby } from './lobby.js';
 import { makeWorld, makeActor, SEATS, BOX, LEVER, TAL, FIRE } from './world.js';
 import { SYM, GLY, NW, STRIP, noteStrip, glyph, canvas } from './draw.js';
-import { connect, join, valid, HELP, INVITE } from './net.js';
+import { connect, join, valid, HELP, INVITE, invite, atRoom } from './net.js';
 import * as BGM from './music.js';
 const $ = (i) => document.getElementById(i), PI = Math.PI, NAME = { c: '치에', e: '에비나', p: '신관' }, other = (r) => (r === 'c' ? 'e' : 'c');
 const store = { get(k) { try { return JSON.parse(localStorage.getItem('mansion1:' + k)); } catch { return null; } }, set(k, v) { try { localStorage.setItem('mansion1:' + k, JSON.stringify(v)); } catch { /* 저장이 막힌 브라우저 */ } } };
@@ -214,20 +214,24 @@ function frame(now) {
 let lobby = null; const status = (t) => { $('stat').textContent = t; };
 const roleBtns = () => { for (const b of $('roles').children) b.setAttribute('aria-pressed', b.dataset.r === me); };
 $('roles').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; me = b.dataset.r; roleBtns(); net?.set({ role: me }); };
-function begin() { playing = true; lastEv = S.ev[0]; seenKey = S.tip1 ? 'tip1' : ''; key = ''; if (location.hash.slice(1) !== '' && !code) history.replaceState(null, '', ' '); if (/^p/.test(S.st)) { const far = S.st === 'p2' ? 1.4 : 0; Object.assign(P.c, { x: -1.2, z: 1.7 - far * 0.2, ry: PI }); Object.assign(P.e, { x: 1.9, z: 1.75, ry: PI }); G.c = { ...P.c }; G.e = { ...P.e }; } $('stage').focus?.(); }
-function leave() { playing = false; net?.leave(); net = null; code = ''; authority = true; queue = []; S = fresh(); clearInterval(lobby); $('mate').hidden = true; screen('main'); show(null); captions([]); }
+function begin() { playing = true; lastEv = S.ev[0]; seenKey = S.tip1 ? 'tip1' : ''; key = ''; if (!code) atRoom(''); if (/^p/.test(S.st)) { const far = S.st === 'p2' ? 1.4 : 0; Object.assign(P.c, { x: -1.2, z: 1.7 - far * 0.2, ry: PI }); Object.assign(P.e, { x: 1.9, z: 1.75, ry: PI }); G.c = { ...P.c }; G.e = { ...P.e }; } $('stage').focus?.(); }
+function leave() { playing = false; net?.leave(); net = null; code = ''; atRoom(''); authority = true; queue = []; S = fresh(); clearInterval(lobby); $('mate').hidden = true; screen('main'); show(null); captions([]); }
 $('solo').onclick = () => { audio(); solo = true; me = 'c'; const o = store.get('solo'); S = valid(o, SCENES) && o.st !== 'end' && o.st !== 'lobby' ? o : fresh(); if (S.st === 'lobby') act(S, 'c', 'start', null, true); begin(); };
 $('fresh').onclick = () => { store.set('solo', null); $('solo').click(); };
 const screen = (n) => { $('m-main').hidden = n !== 'main'; $('m-room').hidden = n !== 'room'; const o = store.get('solo'), h = valid(o, SCENES) && o.st !== 'end' && o.st !== 'lobby'; $('solo').textContent = h ? '혼자 하기: 이어서' : '혼자 하기'; $('fresh').hidden = !h; };
 async function room(c) {
   audio(); code = c; solo = false; screen('room'); $('code').textContent = c; $('go').disabled = true; status('방에 연결하는 중...'); owner = store.get('own') === c;
-  try { const r = await connect(); const o = store.get('r' + c); S = valid(o, SCENES) && o.st !== 'end' ? o : fresh(); authority = true; net = await join(r, c, { role: me, h: owner ? 1 : 0 }, () => { status('연결이 끊겼어요. 새로고침해 주세요.'); $('mate').textContent = '연결이 끊겼어요. 새로고침하고 같은 코드로 들어오면 이어져요.'; $('mate').hidden = false; }); if (code !== c) return; try { history.replaceState(null, '', '#' + c.toLowerCase()); } catch { /* 주소는 없어도 된다 */ } }
+  try { const r = await connect(); const o = store.get('r' + c); S = valid(o, SCENES) && o.st !== 'end' ? o : fresh(); authority = true; net = await join(r, c, { role: me, h: owner ? 1 : 0 }, () => { status('연결이 끊겼어요. 새로고침해 주세요.'); $('mate').textContent = '연결이 끊겼어요. 새로고침하고 같은 코드로 들어오면 이어져요.'; $('mate').hidden = false; }); if (code !== c) return; atRoom(c); }
   catch { status(HELP); return; }
   let was = 0; clearInterval(lobby); lobby = setInterval(() => { if (playing || !net) return clearInterval(lobby); const m = sync(), r = m?.presence.role, n = net.peers().length; if (m && !was && r === me && !authority) { me = other(me); roleBtns(); net.set({ role: me }); } was = !!m; const ok = m && r === other(me); $('go').disabled = !ok; $('go').textContent = S.st === 'lobby' ? '시작하기' : '이어서 하기'; status(n > 2 ? '이 방에는 이미 두 명이 있어요. 새 방을 만들어 주세요.' : !m ? INVITE : ok ? `상대가 ${NAME[r]}로 들어왔어요. 이야기는 ${lead() ? '방장인 내가' : '방장이'} 넘겨요.` : '둘이 같은 역할을 골랐어요. 한 명은 바꿔 주세요.'); if (m && ok && (S.st !== 'lobby' && m.presence.go)) begin(); }, 200);
 }
 $('go').onclick = () => { audio(); net.set({ go: 1 }); if (S.st === 'lobby') send('start'); begin(); };
 $('make').onclick = () => { const c = Array.from({ length: 4 }, () => 'ABCDEFGHJKMNPQRSTUVWXYZ'[Math.floor(Math.random() * 23)]).join(''); store.set('own', c); room(c); };
 $('enter').onsubmit = (e) => { e.preventDefault(); const c = $('in').value.toUpperCase().replace(/[^A-Z]/g, ''); if (c.length !== 4) return void ($('inMsg').textContent = '코드는 영문 네 글자예요.'); $('inMsg').textContent = ''; room(c); };
-$('back').onclick = leave; $('quit').onclick = leave; { const h = location.hash.slice(1).toUpperCase(); if (/^[A-Z]{4}$/.test(h)) $('in').value = h; }
+$('back').onclick = leave; $('quit').onclick = leave; 
+/* 초대 링크로 열면 코드를 치지 않아도 바로 그 방으로 간다 */
+const linked = () => { const h = (new URLSearchParams(location.search).get('room') || location.hash.slice(1)).toUpperCase(); return /^[A-Z]{4}$/.test(h) ? h : ''; };
+const follow2 = () => { const h = linked(); if (h && h !== code) { if (net || playing) leave(); $('in').value = h; room(h); } }; addEventListener('hashchange', follow2); addEventListener('popstate', follow2);
+$('copy').hidden = !invite; $('copy').onclick = async () => { const u = invite(code), b = $('copy'); try { await navigator.clipboard.writeText(u); b.textContent = '복사했어요. 상대에게 보내 주세요'; } catch { $('link').textContent = u; $('link').hidden = false; b.textContent = '아래 주소를 길게 눌러 복사하세요'; } setTimeout(() => { b.textContent = '초대 링크 복사'; }, 3500); };
 if (store.get('bgm') === false) { BGM.toggle(false); $('b-bgm').setAttribute('aria-pressed', true); } roleBtns(); screen('main'); size(); $('load').remove(); R.setAnimationLoop(frame); window.__g = { build: performance.now() - tw0, BGM, PO, get locked() { return locked; }, get S() { return S; }, P, send, items, get me() { return me; }, setMe(r) { me = r; }, W, A, shoot, captions, info: () => R.info.render };
-window.ready = true;
+window.ready = true; follow2();

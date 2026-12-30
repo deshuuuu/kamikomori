@@ -2,7 +2,7 @@
 // net.js와 같은 모양(connect, join, valid)이라 게임 쪽 코드는 그대로다.
 import { Peer } from 'peerjs';
 export const HELP = '연결하지 못했어요. 인터넷 연결을 확인하고 다시 시도해 주세요.';
-export const INVITE = '상대를 기다리는 중이에요. 지금 주소창의 주소를 그대로 보내면 코드까지 함께 전해져요.';
+export const INVITE = '상대를 기다리는 중이에요. 초대 링크를 보내면 상대가 열자마자 이 방으로 들어와요.';
 const OPT = () => ({ debug: 0, ...(globalThis.__PEER || {}), config: { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun.cloudflare.com:3478' }] } });
 export async function connect() { if (!globalThis.RTCPeerConnection) throw new Error('none'); return {}; }
 export async function join(_, code, first, onLost) {
@@ -26,6 +26,7 @@ export async function join(_, code, first, onLost) {
   const self = { peer: me, isMe: true, sameTab: true, kind: 'viewer', get presence() { return mine; } }, bye = () => { stop = true; clearInterval(beat); clearTimeout(wait); link?.close(); peer?.destroy(); }; addEventListener('pagehide', bye);
   return { t: mine.t, set(p) { for (const k in p) p[k] === null ? delete mine[k] : (mine[k] = p[k]); push(); }, peers() { const L = [self]; if (mate && link?.open && mate.presence.g === code && typeof mate.presence.t === 'number') L.push(mate); if (full && !mate) L.push({ ...self, sameTab: false, presence: {} }, { ...self, sameTab: false, presence: {} }); return L.sort((a, b) => (a.presence.t ?? 1e15) - (b.presence.t ?? 1e15) || (a.peer < b.peer ? -1 : 1)); }, connected: () => !!link?.open, leave: bye };
 }
+export const invite = (c) => location.origin + location.pathname + '?room=' + c.toLowerCase(), atRoom = (c) => { try { history.replaceState(null, '', c ? invite(c) : location.pathname); } catch { /* 주소는 없어도 된다 */ } };
 const ST = ['lobby', 'scene', 'p1', 'p2', 'p3', 'p4', 'bad', 'end'], num = (x) => typeof x === 'number' && isFinite(x), arr = (a, n, f = num) => Array.isArray(a) && a.length === n && a.every(f);
 const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 export function valid(S, SCENES) { // 남이 보낸 상태는 모양을 확인하고 쓴다
