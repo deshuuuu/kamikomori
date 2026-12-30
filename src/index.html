@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><title>神籠 카미코모리 (데모)</title>
+<meta name="description" content="둘이 함께 갇힌 저택에서, 서로 다른 것을 보고 말로 전해 푸는 2인 협동 방탈출. 챕터 1 데모.">
+<meta property="og:title" content="神籠 카미코모리 (데모)"><meta property="og:description" content="둘이 함께 갇힌 저택에서, 서로 다른 것을 보고 말로 전해 푸는 2인 협동 방탈출. 챕터 1 데모."><meta name="theme-color" content="#1b1218"><link rel="icon" href="icon.svg">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@700&family=Gowun+Dodum&family=Shippori+Mincho+B1:wght@700&display=swap">
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}[hidden]{display:none!important}
+body{color-scheme:dark;margin:0;height:100dvh;overflow:hidden;background:#1b1218;color:#fdf1dc;font:16px/1.55 "Gowun Dodum","Apple SD Gothic Neo","Malgun Gothic",sans-serif;user-select:none;-webkit-user-select:none;overscroll-behavior:none}
+#stage,#stage canvas{position:fixed;inset:0;touch-action:none}h1,h2{font-family:"Gowun Batang",serif;line-height:1.15;margin:0}
+button{min-height:44px;padding:0 16px;border:1px solid #fdf1dc4d;border-radius:5px;background:#2b1b22eb;color:inherit;font:inherit;white-space:nowrap;cursor:pointer}button:hover{background:#432a31}button:disabled{opacity:.5;cursor:default}
+button[aria-pressed=true],.main{background:#c8372b;border-color:#c8372b;color:#fff}.main:hover{background:#dc4a3c}:focus-visible{outline:3px solid #ffcf8e;outline-offset:2px}
+input{min-height:44px;font:inherit;color:inherit;background:#140c10e6;border:1px solid #fdf1dc4d;border-radius:5px;padding:0 12px;min-width:0}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body><div id="stage"></div>
+<p id="load" style="position:fixed;inset:0;display:grid;place-items:center;margin:0">방을 준비하는 중...</p>
+<style>
+#menu{position:fixed;inset:0;display:flex;align-items:flex-end;background:linear-gradient(90deg,#160d13e8,#160d1390 46%,#160d1300 78%);overflow:auto}
+#menu>div{width:min(430px,100%);padding:28px 24px 32px;margin-block:auto 0}#menu h1 span{display:block;font:700 clamp(84px,17vw,132px)/1 "Shippori Mincho B1","Noto Serif JP","Yu Mincho",serif;letter-spacing:-.02em;color:#fff1d6;text-shadow:0 0 34px #ff6a3c66}#menu h1 small{display:block;font-size:clamp(24px,4.4vw,32px);margin-top:12px;color:#ffcf8e}@media(max-height:640px){#menu h1 span{font-size:72px}#menu h1 small{font-size:22px;margin-top:6px}#menu>div{padding:14px 24px 16px}#menu p{margin:6px 0 10px}}#menu p{margin:10px 0 18px}.col{display:grid;gap:10px}.row{display:flex;gap:8px;flex-wrap:wrap}.row>*{flex:1}
+#code{font:700 44px/1.1 "Gowun Batang",serif;letter-spacing:.12em;color:#ffcf8e;user-select:text;-webkit-user-select:text}#in{text-transform:uppercase;flex:1 1 90px}.sub{font-size:14px;opacity:.85}
+</style>
+<main id="menu" hidden><div><h1><span lang="ja">神籠</span><small>카미코모리 챕터 1 데모</small></h1>
+<section id="m-main" class="col"><p>둘이 함께 갇힌 저택, 첫 번째 방 응접실. 서로 다른 것을 보고, 말로 전해서 풀어요.</p>
+<button id="make" class="main">같이 하기: 방 만들기</button><form id="enter" class="row"><input id="in" maxlength="4" placeholder="코드 네 글자" aria-label="방 코드" autocomplete="off"><button>코드로 들어가기</button></form><div id="inMsg" class="sub" role="alert"></div>
+<button id="solo">혼자 하기</button><button id="fresh" hidden>혼자 하기: 처음부터</button><p class="sub">혼자 하기는 두 사람을 번갈아 조작해요. 캐릭터는 아직 이름표를 붙인 마네킹이에요.</p></section>
+<section id="m-room" class="col" hidden><p style="margin-bottom:0">방 코드</p><div id="code"></div><div id="roles" class="row" role="group" aria-label="역할 고르기"><button data-r="c">치에</button><button data-r="e">에비나</button></div><p id="stat" role="status" style="margin:4px 0"></p><button id="go" class="main" disabled>시작하기</button><button id="back">뒤로</button></section></div></main>
+<style>
+#scene{position:fixed;inset:0;pointer-events:none}#scene::before,#scene::after{content:"";position:absolute;left:0;right:0;top:0;height:7vh;background:#0d070a}#scene::after{top:auto;bottom:0;height:30vh;background:linear-gradient(#0d070a00,#0d070af0 60%)}
+#dlg{position:absolute;z-index:1;left:50%;bottom:22px;transform:translateX(-50%);width:min(820px,calc(100% - 28px));pointer-events:auto;background:#1c1117f2;border-radius:6px;padding:16px 20px 14px;box-shadow:0 0 0 1px #fdf1dc33}
+#who{font:700 20px/1 "Gowun Batang",serif;margin-bottom:8px;color:#ffe07a}.d-e #who{color:#9accff}.d-p #who{color:#d8cfc0}#line{margin:0;font-size:18px;line-height:1.6;min-height:3.2em}.d-n #line{font-size:16px;color:#e3cfb4;font-style:normal}
+#dlg .row{justify-content:flex-end;margin-top:8px}#dlg .row>*{flex:none}#skip{background:none;border-color:transparent;font-size:14px;opacity:.8}
+</style>
+<section id="scene" hidden><div id="dlg"><div id="who"></div><p id="line" aria-live="polite"></p><div class="row"><button id="skip">장면 건너뛰기</button><button id="next" class="main">다음</button></div></div></section>
+<style>
+#hud{position:fixed;inset:0;pointer-events:none}#hud button,#hud input,#stick{pointer-events:auto}#info{position:absolute;left:16px;top:14px;text-shadow:0 1px 6px #000}#role{font:700 22px/1.2 "Gowun Batang",serif}
+#tools{position:absolute;right:14px;top:14px;display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;max-width:62%}#dot{position:absolute;left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:9px;background:#fff8;box-shadow:0 0 3px #000}
+#b-act{position:absolute;left:50%;top:58%;transform:translateX(-50%);background:#160d13ee;border-color:#ffcf8e;max-width:92vw}#b-act kbd,#tools kbd{font:inherit;font-size:13px;opacity:.75;margin-inline-end:7px}.touch kbd{display:none}
+#cap{position:absolute;left:50%;bottom:86px;transform:translateX(-50%);width:min(680px,calc(100% - 28px));margin:0;text-align:center;font-size:17px;text-shadow:0 0 5px #000,0 1px 3px #000,0 0 14px #000}#capT,#capW{background:#0d070a99;box-decoration-break:clone;-webkit-box-decoration-break:clone;padding:3px 7px;border-radius:3px}#capW{color:#ffcf8e;margin-inline-end:3px}
+#gauge{position:absolute;left:50%;top:70%;transform:translateX(-50%);width:220px;text-align:center;text-shadow:0 1px 4px #000}#gauge i{display:block;height:9px;margin-top:4px;border-radius:9px;background:linear-gradient(90deg,#ffcf8e calc(var(--v)*100%),#000a 0)}
+#phone{position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 0 10px #121116,inset 0 0 90px #0009}#lens{position:absolute;inset:26px;background:linear-gradient(#fff,#fff) 0 0/34px 3px,linear-gradient(#fff,#fff) 0 0/3px 34px,linear-gradient(#fff,#fff) 100% 0/34px 3px,linear-gradient(#fff,#fff) 100% 0/3px 34px,linear-gradient(#fff,#fff) 0 100%/34px 3px,linear-gradient(#fff,#fff) 0 100%/3px 34px,linear-gradient(#fff,#fff) 100% 100%/34px 3px,linear-gradient(#fff,#fff) 100% 100%/3px 34px;background-repeat:no-repeat;opacity:.8}
+#b-shot{position:absolute;right:34px;top:50%;transform:translateY(-50%);width:64px;height:64px;min-height:0;padding:0;border-radius:50%;background:#fff;border:4px solid #17161a;box-shadow:0 0 0 3px #fff}
+#shotk{position:absolute;right:34px;top:calc(50% + 44px);font-size:14px;text-shadow:0 1px 4px #000}.touch #shotk{display:none}
+#resume{position:absolute;left:50%;top:34%;transform:translateX(-50%);margin:0;padding:10px 18px;border-radius:5px;background:#160d13e6;box-shadow:0 0 0 1px #ffcf8e;white-space:nowrap}
+#chat{position:absolute;left:14px;bottom:14px;width:min(300px,56vw)}#chat input{width:100%}#log{position:absolute;left:14px;bottom:66px;width:min(340px,70vw);font-size:15px;text-shadow:0 0 4px #000,0 1px 3px #000}#log p{margin:2px 0;overflow-wrap:anywhere}#log b{color:#ffcf8e}
+#stick{display:none;position:absolute;left:18px;bottom:78px;width:118px;height:118px;border-radius:50%;background:#0005;border:1px solid #fff4;touch-action:none}#stick i{position:absolute;left:50%;top:50%;width:52px;height:52px;margin:-26px;border-radius:50%;background:#fdf1dcb0}.touch #stick{display:block}.touch #log{bottom:206px}
+#help{position:absolute;right:16px;bottom:14px;font-size:14px;opacity:.85;text-shadow:0 1px 4px #000;text-align:right;margin:0}.touch #help{display:none}
+@media(max-width:760px),(max-height:460px){#help{display:none}}@media(max-width:640px){#tools{top:66px;max-width:none}#tip{top:122px}#tools button{padding:0 11px;font-size:15px}#cap{bottom:204px;font-size:16px}#goal{font-size:14px}#b-act{top:62%}#b-shot{right:26px;top:60%}}
+</style>
+<section id="hud" hidden><div id="info"><div id="role"></div><div id="goal"></div></div><div id="dot"></div><p id="resume" hidden>화면을 누르면 마우스로 둘러볼 수 있어요</p>
+<div id="phone" hidden><div id="lens"></div><button id="b-shot" aria-label="사진 찍기"></button><span id="shotk">Space 촬영</span></div>
+<div id="tools"><button id="b-swap"><kbd>Q</kbd>역할 바꾸기</button><button id="b-phone" aria-pressed="false"><kbd>F</kbd>휴대폰</button><button id="b-gly"><kbd>G</kbd>요괴 글자</button><button id="b-heat" aria-pressed="false"><kbd>H</kbd>열 감지</button><button id="b-hint"><kbd>R</kbd>힌트</button><button id="b-bgm" aria-pressed="false"><kbd>M</kbd>음악 끄기</button><button id="quit">나가기</button></div>
+<button id="b-act" hidden><kbd>E</kbd><span></span></button><div id="gauge" hidden><span></span><i></i></div><p id="cap" hidden aria-live="polite"><b id="capW"></b><span id="capT"></span></p>
+<div id="log"></div><form id="chat" hidden><input id="say" maxlength="200" placeholder="말하기 (T)" aria-label="상대에게 말하기" autocomplete="off"></form><div id="stick" aria-label="이동"><i></i></div><p id="help">WASD 이동, 마우스 둘러보기, 클릭이나 E 조사, Esc 마우스 꺼내기</p></section>
+<style>
+#veil{position:fixed;inset:0;background:#0d070ab8;display:grid;place-items:center}.win{padding:16px;border-radius:6px;background:#241720;box-shadow:0 0 0 1px #fdf1dc33;max-width:calc(100% - 12px);max-height:calc(100% - 12px);overflow:auto}.win header{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:10px}.win h2{font-size:22px}.win p{margin:10px 2px 0}
+#w-note{padding:8px}#board{position:relative;background:#5b3226;overflow:hidden;border-radius:4px}.strip{position:absolute;left:0;top:0;cursor:grab;touch-action:none;filter:drop-shadow(0 3px 4px #0008)}.held{z-index:2;filter:drop-shadow(0 9px 9px #0009)}#art canvas{display:block;width:min(720px,100%);height:auto;max-height:62vh;object-fit:contain}
+#glyphs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;width:min(560px,86vw)}#glyphs figure{margin:0;background:#ecdcb0;color:#241a16;border-radius:4px;text-align:center;padding-bottom:8px}#glyphs canvas{width:100%}figcaption{font:700 21px "Gowun Batang",serif}#w-read{width:min(480px,92vw)}#readT{font:700 25px/1.4 "Gowun Batang",serif;margin:0}#readS{white-space:pre-line}
+#toast,#tip,#mate{position:fixed;left:50%;transform:translateX(-50%);z-index:5;max-width:min(560px,92vw);width:max-content;margin:0;padding:10px 16px;border-radius:5px;background:#160d13f2;box-shadow:0 0 0 1px #fdf1dc40;pointer-events:none;text-align:center}#toast{top:22%}#tip{top:84px;background:#ffcf8e;color:#2b1710;font-size:17px}#mate{top:10px;background:#c8372b}
+#flash{position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none}#flash.on{animation:f .45s}@keyframes f{from{opacity:.9}}#black{position:fixed;inset:0 0 30vh;background:#050304}
+.full{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;gap:16px;padding:24px;background:#0a0507e0;text-align:center}.full h2{font-size:clamp(28px,6vw,44px)}.full p{margin:0}#evs{list-style:none;padding:0;margin:0;display:grid;gap:6px;opacity:.95}#evs li{opacity:.6}#evs .got{opacity:1;color:#ffcf8e}
+</style>
+<div id="black" hidden></div>
+<div id="veil" hidden><section id="w-note" class="win" hidden><header><h2>찢어진 쪽지</h2><button class="x">닫기</button></header><div id="board"></div><p id="noteMsg" aria-live="polite"></p></section>
+<section id="w-pic" class="win" hidden><header><h2>벽에 걸린 그림</h2><button class="x">닫기</button></header><div id="art"></div><p id="picMsg"></p></section>
+<section id="w-gly" class="win" hidden><header><h2>요괴 글자</h2><button class="x">닫기</button></header><div id="glyphs"></div><p>에비나만 읽을 수 있어요. 치에가 본 모양을 말로 들어 보세요.</p></section>
+<section id="w-read" class="win" hidden><p id="readT"></p><p id="readS"></p><div class="row" style="margin-top:14px"><button class="x">닫기</button></div></section></div>
+<section id="bad" class="full" hidden><h2>경고를 전하지 못했다</h2><p>배드엔딩: 닿지 않은 경고</p><button id="retry" class="main">봉인함 앞에서 다시 시도</button></section>
+<section id="end" class="full" hidden><h2>챕터 1 끝</h2><p id="ev"></p><ul id="evs"></ul><p>데모는 여기까지예요. 다음은 서재예요. 플레이해 줘서 고마워요.</p><button id="again" class="main">처음 화면으로</button></section>
+<p id="toast" role="status" hidden></p><p id="tip" role="status" hidden></p><p id="mate" role="alert" hidden></p><div id="flash"></div>
+<script>addEventListener('unhandledrejection',e=>fail(e.reason));addEventListener('error',e=>fail(e.error||e.message));function fail(e){console.error(e);if(!window.ready){const l=document.getElementById('load');if(l)l.textContent='이 기기에서 3D 방을 열지 못했어요. 다른 브라우저에서 열어 주세요.'}}</script>
+<script type="module" src="game.js"></script></body></html>

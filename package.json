@@ -1,0 +1,9 @@
+{
+  "name": "kamikomori",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": { "build": "node build.mjs", "dev": "node build.mjs --serve" },
+  "dependencies": { "peerjs": "1.5.5", "three": "0.180.0" },
+  "devDependencies": { "esbuild": "0.28.2" }
+}
