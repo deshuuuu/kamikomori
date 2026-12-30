@@ -28,7 +28,7 @@ function sync() { // 온라인: 누가 상태를 맡는지, 상대의 행동과 
   const was = authority; authority = ps[0].sameTab; const mate = ps.find((p) => !p.sameTab);
   if (!authority) { const T = ps[0].presence.S; if (valid(T, SCENES) && (T.v !== S.v || was)) { S = structuredClone(T); queue = queue.filter((q) => q[0] > S.a[me]); } }
   else if (!was) changed();
-  $('mate').textContent = !mate ? (playing ? `상대와 연결이 끊겼어요. 코드 ${code}로 다시 들어오면 이어져요.` : '') : ''; $('mate').hidden = !$('mate').textContent;
+  $('mate').textContent = !mate ? (playing ? `상대와 연결이 끊겼어요. ${code} 코드로 다시 들어오면 이어져요.` : '') : ''; $('mate').hidden = !$('mate').textContent;
   if (!mate) return; const m = mate.presence, r = m.role === 'c' || m.role === 'e' ? m.role : null;
   if (r && r !== me) {
     if (Array.isArray(m.p) && m.p.length === 4 && m.p.every(Number.isFinite)) { const g = G[r]; [g.x, g.z, g.ry] = m.p; P[r].ph = m.p[3]; }
