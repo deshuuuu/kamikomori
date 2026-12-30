@@ -8,11 +8,11 @@ export async function connect() { if (!globalThis.RTCPeerConnection) throw new E
 export async function join(_, code, first, onLost) {
   const hostId = 'kamikomori-v1-' + code.toLowerCase(), me = Math.random().toString(36).slice(2), mine = { g: code, t: Date.now(), ...first };
   let peer = null, link = null, mate = null, stop = false, timer = 0, round = 0, dirty = false, ever = false, full = false;
-  const push = () => { dirty = true; if (!timer) timer = setTimeout(() => { timer = 0; if (dirty && link?.open) { dirty = false; try { link.send({ id: me, p: mine }); } catch { /* 다음 갱신에서 보낸다 */ } } }, 33); };
+  const push = () => { dirty = true; if (!timer) timer = setTimeout(() => { timer = 0; if (dirty && link?.open) { dirty = false; try { link.send({ id: me, up: Date.now() - mine.t, p: mine }); } catch { /* 다음 갱신에서 보낸다 */ } } }, 33); };
   const drop = (c) => { if (link !== c) return; link = null; mate = null; if (!stop) again(400); };
   const use = (c) => { // 상대와 선이 이어졌다
     c.on('open', () => { if (link && link !== c && link.open) { try { c.send({ full: 1 }); } catch { /* */ } setTimeout(() => c.close(), 300); return; } link = c; full = false; push(); });
-    c.on('data', (d) => { if (!d || typeof d !== 'object') return; if (d.full) { full = true; return; } if (link !== c || typeof d.id !== 'string' || !d.p || typeof d.p !== 'object') return; mate = { peer: d.id, isMe: false, sameTab: false, kind: 'viewer', presence: d.p, at: Date.now() }; });
+    c.on('data', (d) => { if (!d || typeof d !== 'object') return; if (d.full) { full = true; return; } if (link !== c || typeof d.id !== 'string' || !d.p || typeof d.p !== 'object') return; /* 두 기기의 시계가 달라도 되게, 상대가 들어온 때는 '몇 초 전인가'로 받아 내 시계로 옮긴다 */ const t = mate?.peer === d.id ? mate.presence.t : Date.now() - (Number.isFinite(d.up) ? d.up : 0); d.p.t = t; mate = { peer: d.id, isMe: false, sameTab: false, kind: 'viewer', presence: d.p, at: Date.now() }; });
     c.on('close', () => drop(c)); c.on('error', () => drop(c));
   };
   let wait = 0; const again = (ms) => { clearTimeout(wait); wait = setTimeout(go, ms); };

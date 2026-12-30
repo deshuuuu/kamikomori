@@ -16,7 +16,7 @@ function noise(d, { v = 0.2, f = 900, at = 0 } = {}) { if (!ac) return; const n 
 const sfx = { shutter(ev) { noise(0.05, { f: 6000, v: 0.25 }); noise(0.06, { f: 4000, v: 0.2, at: 0.09 }); if (ev) { tone(880, 0.3, { at: 0.15 }); tone(1320, 0.5, { at: 0.27 }); } }, slam() { for (let i = 0; i < 3; i++) noise(0.4, { f: 260, v: 0.9, at: i * 0.42 }); }, bell(v = 0.2) { tone(620, 2.2, { v }); tone(1240, 1.6, { v: v * 0.5 }); tone(1874, 1, { v: v * 0.25 }); }, paper() { noise(0.18, { f: 3500, v: 0.14 }); }, good() { [523, 659, 784].forEach((f, i) => tone(f, 0.5, { at: i * 0.11, v: 0.09 })); }, bad() { tone(190, 0.5, { type: 'triangle', to: 90, v: 0.2 }); }, drag() { noise(0.7, { f: 320, v: 0.5 }); }, tick() { tone(700, 0.05, { v: 0.05 }); } };
 
 /* ---------- 상태 ---------- */
-let S = fresh(), me = 'c', solo = false, net = null, code = '', playing = false, authority = true, mood = {}, lastEv = 0, seenKey = '', nAct = Date.now(), queue = [], chatN = 0, heard = {}, saveT = 0, shots = 0;
+let S = fresh(), me = 'c', solo = false, owner = false, net = null, code = '', playing = false, authority = true, mood = {}, lastEv = 0, seenKey = '', nAct = Date.now(), queue = [], chatN = 0, heard = {}, saveT = 0, shots = 0;
 const P = { c: { x: 0, z: 1.9, ry: PI, pitch: 0, ph: 0 }, e: { x: 0, z: -1.4, ry: 0, pitch: 0, ph: 0 } }, G = { c: { x: 0, z: 1.9, ry: PI }, e: { x: 0, z: -1.4, ry: 0 } };
 const reach = { c: 0, e: 0 }, WALK = { c: null, e: null }, PO = { c: 'idle', e: 'idle' };
 const send = (type, x) => { // 내 행동. 상태를 맡았으면 바로, 아니면 상대에게
@@ -33,7 +33,7 @@ function sync() { // 온라인: 누가 상태를 맡는지, 상대의 행동과 
   if (r && r !== me) {
     if (Array.isArray(m.p) && m.p.length === 4 && m.p.every(Number.isFinite)) { const g = G[r]; [g.x, g.z, g.ry] = m.p; P[r].ph = m.p[3]; }
     if (Number.isFinite(m.k) && m.k !== heard.k) { if (heard.k !== undefined) reach[r] = performance.now(); heard.k = m.k; }
-    if (authority && Array.isArray(m.q)) { let n = 0; for (const q of m.q.slice(0, 20)) if (Array.isArray(q) && Number.isFinite(q[0]) && q[0] > S.a[r] && typeof q[1] === 'string') { S.a[r] = q[0]; if (q[1] !== 'next' && q[1] !== 'skip') try { act(S, r, q[1], q[2], false); } catch { /* 잘못된 행동은 버린다 */ } n++; } if (n) changed(); }
+    if (authority && Array.isArray(m.q)) { let n = 0; for (const q of m.q.slice(0, 20)) if (Array.isArray(q) && Number.isFinite(q[0]) && q[0] > S.a[r] && typeof q[1] === 'string') { S.a[r] = q[0]; if ((q[1] !== 'next' && q[1] !== 'skip') || !lead()) try { act(S, r, q[1], q[2], false); } catch { /* 잘못된 행동은 버린다 */ } n++; } if (n) changed(); }
     if (Array.isArray(m.m) && Number.isFinite(m.m[0]) && m.m[0] !== heard.m) { const f = heard.m === undefined && !playing; heard.m = m.m[0]; if (!f && typeof m.m[1] === 'string') chat(r, m.m[1].slice(0, 200)); }
     mateDrag = Array.isArray(m.d) && m.d.length === 4 && m.d.every(Number.isFinite) && m.d[0] >= 0 && m.d[0] < 4 ? m.d : null;
   }
@@ -112,7 +112,8 @@ document.addEventListener('pointerlockchange', () => { locked = document.pointer
 document.addEventListener('mousemove', (e) => { if (!locked || !free()) return; const p = P[me], mx = Math.max(-250, Math.min(250, e.movementX)), my = Math.max(-250, Math.min(250, e.movementY)), s = 0.0023 * (P.c.ph && me === 'c' ? 0.7 : 1); if (Math.abs(mx) + Math.abs(my) > 3) turn = null; p.ry -= mx * s; p.pitch = Math.max(-1.35, Math.min(1.25, p.pitch - my * s)); });
 document.addEventListener('mousedown', (e) => { if (!locked || !free()) return; if (e.button === 0) P.c.ph && me === 'c' && !cur ? shoot() : doAct(); if (e.button === 2) phone(!P.c.ph); }); addEventListener('contextmenu', (e) => { if (playing) e.preventDefault(); });
 function swap() { if (!solo || !free()) return; if (P.c.ph) P.c.ph = 0; me = other(me); heat = false; hold = null; keys.clear(); toast(`지금은 ${NAME[me]}`); }
-const lead = () => solo || authority; // 이야기는 방장(상태를 맡은 쪽)만 넘긴다
+// 방장은 방을 만든 사람이다. 나가 있는 동안만 남은 사람이 대신한다. (authority는 진행 상태를 계산하는 쪽일 뿐 방장과 무관하다)
+const lead = () => { const m = !solo && net?.peers().find((p) => !p.sameTab); if (!m) return true; const h = m.presence.h === 1; return h !== owner ? owner : authority; };
 function next() { audio(); if (S.st === 'scene' && lead()) { sfx.tick(); send('next', S.sc + S.i); lock(); } }
 function shoot() { if (!P.c.ph || !free()) return; const f = cam.getWorldDirection(new THREE.Vector3()); let ev = false; if (S.st === 'p1') TAL.forEach((x, i) => { if (S.pk[i]) return; const d = new THREE.Vector3(x, i % 2 ? 1.28 : 1.42, -2.92).sub(cam.position), l = d.length(); if (l < 1.5 && d.normalize().dot(f) > 0.955) ev = true; }); shots++; const n = ev && !S.e1; sfx.shutter(n); $('flash').classList.remove('on'); void $('flash').offsetWidth; $('flash').classList.add('on'); if (n) send('shot'); else toast(ev ? '이미 찍어 둔 부적이다.' : S.st === 'p1' ? '찰칵. 더 가까이서 찍으면 글자가 보일 것 같다.' : '찰칵.'); }
 addEventListener('keydown', (e) => {
@@ -219,13 +220,13 @@ $('solo').onclick = () => { audio(); solo = true; me = 'c'; const o = store.get(
 $('fresh').onclick = () => { store.set('solo', null); $('solo').click(); };
 const screen = (n) => { $('m-main').hidden = n !== 'main'; $('m-room').hidden = n !== 'room'; const o = store.get('solo'), h = valid(o, SCENES) && o.st !== 'end' && o.st !== 'lobby'; $('solo').textContent = h ? '혼자 하기: 이어서' : '혼자 하기'; $('fresh').hidden = !h; };
 async function room(c) {
-  audio(); code = c; solo = false; screen('room'); $('code').textContent = c; $('go').disabled = true; status('방에 연결하는 중...');
-  try { const r = await connect(); const o = store.get('r' + c); S = valid(o, SCENES) && o.st !== 'end' ? o : fresh(); authority = true; net = await join(r, c, { role: me }, () => { status('연결이 끊겼어요. 새로고침해 주세요.'); $('mate').textContent = '연결이 끊겼어요. 새로고침하고 같은 코드로 들어오면 이어져요.'; $('mate').hidden = false; }); if (code !== c) return; try { history.replaceState(null, '', '#' + c.toLowerCase()); } catch { /* 주소는 없어도 된다 */ } }
+  audio(); code = c; solo = false; screen('room'); $('code').textContent = c; $('go').disabled = true; status('방에 연결하는 중...'); owner = store.get('own') === c;
+  try { const r = await connect(); const o = store.get('r' + c); S = valid(o, SCENES) && o.st !== 'end' ? o : fresh(); authority = true; net = await join(r, c, { role: me, h: owner ? 1 : 0 }, () => { status('연결이 끊겼어요. 새로고침해 주세요.'); $('mate').textContent = '연결이 끊겼어요. 새로고침하고 같은 코드로 들어오면 이어져요.'; $('mate').hidden = false; }); if (code !== c) return; try { history.replaceState(null, '', '#' + c.toLowerCase()); } catch { /* 주소는 없어도 된다 */ } }
   catch { status(HELP); return; }
-  let was = 0; clearInterval(lobby); lobby = setInterval(() => { if (playing || !net) return clearInterval(lobby); const m = sync(), r = m?.presence.role, n = net.peers().length; if (m && !was && r === me && !authority) { me = other(me); roleBtns(); net.set({ role: me }); } was = !!m; const ok = m && r === other(me); $('go').disabled = !ok; $('go').textContent = S.st === 'lobby' ? '시작하기' : '이어서 하기'; status(n > 2 ? '이 방에는 이미 두 명이 있어요. 새 방을 만들어 주세요.' : !m ? INVITE : ok ? `상대가 ${NAME[r]}로 들어왔어요. 이야기는 ${authority ? '방장인 내가' : '방장이'} 넘겨요.` : '둘이 같은 역할을 골랐어요. 한 명은 바꿔 주세요.'); if (m && ok && (S.st !== 'lobby' && m.presence.go)) begin(); }, 200);
+  let was = 0; clearInterval(lobby); lobby = setInterval(() => { if (playing || !net) return clearInterval(lobby); const m = sync(), r = m?.presence.role, n = net.peers().length; if (m && !was && r === me && !authority) { me = other(me); roleBtns(); net.set({ role: me }); } was = !!m; const ok = m && r === other(me); $('go').disabled = !ok; $('go').textContent = S.st === 'lobby' ? '시작하기' : '이어서 하기'; status(n > 2 ? '이 방에는 이미 두 명이 있어요. 새 방을 만들어 주세요.' : !m ? INVITE : ok ? `상대가 ${NAME[r]}로 들어왔어요. 이야기는 ${lead() ? '방장인 내가' : '방장이'} 넘겨요.` : '둘이 같은 역할을 골랐어요. 한 명은 바꿔 주세요.'); if (m && ok && (S.st !== 'lobby' && m.presence.go)) begin(); }, 200);
 }
 $('go').onclick = () => { audio(); net.set({ go: 1 }); if (S.st === 'lobby') send('start'); begin(); };
-$('make').onclick = () => room(Array.from({ length: 4 }, () => 'ABCDEFGHJKMNPQRSTUVWXYZ'[Math.floor(Math.random() * 23)]).join(''));
+$('make').onclick = () => { const c = Array.from({ length: 4 }, () => 'ABCDEFGHJKMNPQRSTUVWXYZ'[Math.floor(Math.random() * 23)]).join(''); store.set('own', c); room(c); };
 $('enter').onsubmit = (e) => { e.preventDefault(); const c = $('in').value.toUpperCase().replace(/[^A-Z]/g, ''); if (c.length !== 4) return void ($('inMsg').textContent = '코드는 영문 네 글자예요.'); $('inMsg').textContent = ''; room(c); };
 $('back').onclick = leave; $('quit').onclick = leave; { const h = location.hash.slice(1).toUpperCase(); if (/^[A-Z]{4}$/.test(h)) $('in').value = h; }
 if (store.get('bgm') === false) { BGM.toggle(false); $('b-bgm').setAttribute('aria-pressed', true); } roleBtns(); screen('main'); size(); $('load').remove(); R.setAnimationLoop(frame); window.__g = { build: performance.now() - tw0, BGM, PO, get locked() { return locked; }, get S() { return S; }, P, send, items, get me() { return me; }, setMe(r) { me = r; }, W, A, shoot, captions, info: () => R.info.render };
