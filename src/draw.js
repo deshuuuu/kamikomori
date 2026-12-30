@@ -17,11 +17,35 @@ export function symbol(x, k, cx, cy, s, col = '#23324f') {
   if (k === 3) for (const [a, b] of [[-0.45, 0.35], [0.45, 0.35], [0, -0.25]]) for (const r of [0.44, 0.28, 0.12]) { x.beginPath(); x.arc(a, b, r, Math.PI, 0); x.stroke(); }
   x.restore();
 }
-export const talisman = (k) => canvas(256, 512, (x) => {
-  x.fillStyle = '#f0e2b6'; x.fillRect(0, 0, 256, 512); for (let i = 0; i < 240; i++) { x.fillStyle = `rgba(120,80,30,${Math.random() * 0.07})`; x.fillRect(Math.random() * 256, Math.random() * 512, 30, 2); }
-  x.strokeStyle = '#b3241d'; x.lineWidth = 9; x.strokeRect(14, 14, 228, 484); x.lineWidth = 3; x.strokeRect(27, 27, 202, 458);
-  x.fillStyle = '#b3241d'; x.beginPath(); x.arc(128, 78, 32, 0, 7); x.fill(); x.fillStyle = '#f0e2b6'; for (let i = 0; i < 3; i++) { const a = -Math.PI / 2 + (i * 2 * Math.PI) / 3; x.beginPath(); x.moveTo(128, 78); x.lineTo(128 + Math.cos(a - 0.35) * 27, 78 + Math.sin(a - 0.35) * 27); x.lineTo(128 + Math.cos(a + 0.35) * 27, 78 + Math.sin(a + 0.35) * 27); x.fill(); }
-  glyph(x, k, 128, 245, 80); x.fillStyle = '#7a1713'; x.textAlign = 'center'; x.font = '700 27px "Gowun Batang",serif'; x.fillText('작년 섣달', 128, 408); x.font = '22px "Gowun Batang",serif'; x.fillText('새로 붙임', 128, 446);
+// 무속 부적: 괴황지에 경면주사 붓글씨. 가운데 글자(k)만 퍼즐에 쓰고 나머지는 지어낸 부적 문양이다.
+export const talisman = (k) => canvas(384, 768, (x) => {
+  const W = 384, H = 768; let sd = 91 + k * 37; const rnd = (a = 0, b = 1) => { sd = (sd * 16807) % 2147483647; return a + (sd / 2147483647) * (b - a); };
+  const g = x.createLinearGradient(0, 0, W, H); g.addColorStop(0, '#efc650'); g.addColorStop(0.5, '#e8b83c'); g.addColorStop(1, '#d59f2f'); x.fillStyle = g; x.fillRect(0, 0, W, H);
+  for (let i = 0; i < 700; i++) { x.strokeStyle = rnd() < 0.5 ? `rgba(120,70,10,${rnd(0.03, 0.12)})` : `rgba(255,236,160,${rnd(0.04, 0.16)})`; x.lineWidth = rnd(0.6, 2); const a = rnd(0, W), b = rnd(0, H), q = rnd(0, 6.3), l = rnd(8, 44); x.beginPath(); x.moveTo(a, b); x.quadraticCurveTo(a + Math.cos(q) * l * 0.5 + rnd(-6, 6), b + Math.sin(q) * l * 0.5, a + Math.cos(q) * l, b + Math.sin(q) * l); x.stroke(); }
+  for (const f of [0.25, 0.5, 0.75]) { x.fillStyle = 'rgba(110,60,10,.16)'; x.fillRect(0, H * f, W, 2.5); x.fillStyle = 'rgba(255,240,180,.2)'; x.fillRect(0, H * f + 2.5, W, 2); } // 접었던 자국
+  /* 붓: 점들을 부드럽게 잇고, 눌렀다 떼는 굵기로 찍는다 */
+  const red = '#b5170f'; const br = (P, w = 13, end = 0.35) => { const n = P.length, L = [], at = (i) => P[Math.max(0, Math.min(n - 1, i))]; for (let i = 0; i < n - 1; i++) { const [a, b, c, d] = [at(i - 1), at(i), at(i + 1), at(i + 2)], m = Math.max(4, Math.ceil(Math.hypot(c[0] - b[0], c[1] - b[1]) / 1.6)); for (let j = 0; j < m; j++) { const t = j / m, f = (u) => 0.5 * (2 * b[u] + (c[u] - a[u]) * t + (2 * a[u] - 5 * b[u] + 4 * c[u] - d[u]) * t * t + (3 * b[u] - a[u] - 3 * c[u] + d[u]) * t * t * t); L.push([f(0), f(1)]); } } const ph = rnd(0, 6); L.forEach(([a, b], i) => { const t = i / L.length, r = (w / 2) * Math.min(1, 0.72 + t * 6) * (t > 1 - end * 0.6 ? Math.max(0.16, (1 - t) / (end * 0.6)) ** 0.6 : 1) * (0.93 + 0.1 * Math.sin(i * 0.05 + ph)); x.fillStyle = red; x.globalAlpha = 0.8; x.beginPath(); x.ellipse(a, b, r * 1.08, r * 0.9, -0.5, 0, 7); x.fill(); }); x.globalAlpha = 1; };
+  const both = (P, w, e) => { br(P, w, e); br(P.map(([a, b]) => [W - a, b]), w, e); }, ring = (a, b, r, w = 9) => br(Array.from({ length: 11 }, (_, i) => { const q = -1.7 + (i / 10) * 6.5; return [a + Math.cos(q) * r, b + Math.sin(q) * r]; }), w, 0.1), dot = (a, b, r) => { x.fillStyle = red; x.beginPath(); x.ellipse(a, b, r, r * 1.15, 0.5, 0, 7); x.fill(); };
+  const C = W / 2;
+  /* 머리: 세 별을 이은 줄, 칙령, 좌우로 흘러내리는 지붕 */
+  ring(C, 40, 13, 8); ring(C - 74, 58, 11, 7); ring(C + 74, 58, 11, 7); br([[C - 62, 54], [C - 16, 43]], 6, 0.1); br([[C + 16, 43], [C + 62, 54]], 6, 0.1);
+  x.fillStyle = red; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = '800 74px "KamiTitle","Shippori Mincho B1","Noto Serif JP",serif'; x.fillText('勅', C - 38, 116); x.fillText('令', C + 38, 116);
+  br([[C, 152], [C, 182]], 13, 0.1); both([[C + 2, 178], [C - 90, 186], [44, 208], [30, 268], [46, 320], [30, 352]], 15); 
+  /* 가운데: 네모 안에 요괴의 글자 */
+  both([[C + 4, 226], [C - 78, 230], [C - 90, 246], [C - 88, 330], [C - 82, 392], [C + 4, 396]], 11, 0.05); glyph(x, k, C, 312, 60, red); glyph(x, k, C + 1.2, 312.8, 60, red);
+  if (k % 2) { dot(62, 236, 8); dot(W - 62, 236, 8); both([[62, 262], [70, 290], [60, 312]], 8); } else both([[72, 226], [58, 250], [76, 268], [58, 290], [76, 310], [60, 334]], 7);
+  /* 몸통: 부적마다 다르게 겹치는 고리와 매듭 */
+  br([[C, 396], [C, 424]], 13, 0.1);
+  if (k === 0) { br([[C, 420], [C - 74, 432], [C - 60, 462], [C + 60, 456], [C + 74, 484], [C - 60, 494], [C - 74, 520], [C + 60, 518], [C + 72, 546], [C, 560]], 13); both([[52, 390], [36, 430], [58, 466], [36, 506], [56, 548]], 10); }
+  if (k === 1) { both([[C, 422], [C - 60, 430], [C - 78, 468], [C - 48, 496], [C - 22, 470], [C - 44, 454]], 12); both([[C, 508], [C - 56, 512], [C - 70, 546], [C, 556]], 12, 0.05); br([[C, 424], [C, 556]], 11, 0.1); both([[58, 386], [34, 440], [48, 500], [30, 552]], 10); }
+  if (k === 2) { for (const y of [436, 478, 520]) { ring(C - 34, y, 17, 9); ring(C + 34, y, 17, 9); br([[C - 18, y], [C + 18, y]], 8, 0.1); } both([[66, 392], [44, 420], [66, 450], [44, 482], [66, 514], [46, 552]], 10); br([[C, 536], [C, 560]], 12, 0.1); }
+  if (k === 3) { for (const y of [432, 466, 500, 534]) br([[C - 72 + (y % 7) * 2, y + 3], [C, y - 3], [C + 72, y]], 11, 0.2); both([[C - 72, 426], [C - 80, 480], [C - 70, 548]], 11, 0.1); br([[C, 424], [C, 560]], 11, 0.1); both([[54, 388], [32, 424], [46, 452], [30, 470]], 10); both([[40, 500], [54, 524], [34, 556]], 9); }
+  /* 꼬리: 양옆으로 말리고, 가운데로 길게 삐친다 */
+  both([[C, 566], [C - 58, 570], [C - 120, 600], [C - 140, 644], [C - 108, 668], [C - 78, 646], [C - 98, 624]], 13); br([[C, 556], [C - 16, 596], [C + 18, 628], [C - 14, 660], [C + 12, 690], [C, 742]], 15, 0.6);
+  /* 붙인 날. 나중에 먹으로 적은 것 */
+  x.fillStyle = '#1d1210'; x.font = '700 30px "Gowun Batang","Batang",serif'; x.fillText('작년 섣달', 80, 706); x.font = '700 26px "Gowun Batang","Batang",serif'; x.fillText('새로 붙임', W - 76, 706);
+  for (let i = 0; i < 5; i++) { x.strokeStyle = `rgba(130,20,10,${rnd(0.08, 0.2)})`; x.lineWidth = rnd(1, 3); const b = rnd(200, 620); x.beginPath(); x.moveTo(rnd(20, 200), b); x.lineTo(rnd(200, 360), b + rnd(-20, 20)); x.stroke(); }
+  const v = x.createRadialGradient(C, H / 2, H * 0.28, C, H / 2, H * 0.62); v.addColorStop(0, 'rgba(90,40,0,0)'); v.addColorStop(1, 'rgba(90,40,0,.34)'); x.fillStyle = v; x.fillRect(0, 0, W, H);
 });
 export const name = (t, bg) => canvas(256, 256, (x) => { x.fillStyle = bg; x.fillRect(0, 0, 256, 256); x.fillStyle = '#1f1a1c'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = `700 ${t.length > 2 ? 90 : 124}px "Gowun Dodum","Apple SD Gothic Neo","Malgun Gothic",sans-serif`; x.fillText(t, 128, 134); });
 // 위에서 본 상 그림. 북쪽이 왼쪽으로 가도록 돌아가 있다

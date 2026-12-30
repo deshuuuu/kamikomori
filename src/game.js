@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { SCENES, CAPS, HINTS, MOVES } from './script.js';
 import { fresh, act, tick, stage, SLICE } from './rules.js';
+import { makeLobby } from './lobby.js';
 import { makeWorld, makeActor, SEATS, BOX, LEVER, TAL, FIRE } from './world.js';
 import { SYM, GLY, NW, STRIP, noteStrip, glyph, canvas } from './draw.js';
 import { connect, join, valid, HELP, INVITE } from './net.js';
@@ -42,6 +43,7 @@ function sync() { // 온라인: 누가 상태를 맡는지, 상대의 행동과 
 /* ---------- 화면 ---------- */
 const R = new THREE.WebGLRenderer({ antialias: true }); R.setPixelRatio(Math.min(devicePixelRatio, 1.75)); R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFSoftShadowMap; R.toneMapping = THREE.ACESFilmicToneMapping; R.toneMappingExposure = 1.12; $('stage').append(R.domElement);
 await Promise.race([Promise.all([document.fonts?.load('700 41px "Gowun Batang"', '바람땅불물작년').catch(() => {}), document.fonts?.load('700 40px "Gowun Dodum"', '치에에비나').catch(() => {})]), new Promise((r) => setTimeout(r, 2500))]);
+await document.fonts.load('800 40px KamiTitle', '勅令').catch(() => {}); // 부적과 제목 글꼴
 const tw0 = performance.now(), W = makeWorld(R), A = { c: makeActor('c'), e: makeActor('e') }; W.scene.add(A.c, A.e); const cam = new THREE.PerspectiveCamera(64, 1, 0.05, 40);
 const size = () => { R.setSize(innerWidth, innerHeight); cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); board(); }; addEventListener('resize', size);
 let capQ = [], capT = 0; const captions = (list) => { capQ = list.map((x) => x); capT = 0; };
@@ -173,6 +175,7 @@ function grip() {
   if (push?.k === 'tb') { const L = [[0.98, 0.1, -0.5], [0.76, 0.22, -0.15], [0.68, 0.29, 0.25], [0.6, 0.31, 0.56], [0.25, 0.31, 0.66], [-0.15, 0.32, 0.64], [-0.36, 0.38, 0.6]], T = W.table.position; return U(W.table, e.x - T.x > e.z - T.z ? L : L.map(([x, y, z]) => [z, y, x])); }
   return null;
 }
+const LOB = makeLobby($('menu'));
 function frame(now) {
   const dt = Math.min(0.05, (now - T0) / 1000), real = Math.min(1, (now - T0) / 1000), t = now / 1000; T0 = now;
   if (net) sync(); if (playing && authority && real > 0) { if (tick(S, real)) { tickT += real; if (tickT > 0.12 || !/^p/.test(S.st)) { tickT = 0; changed(); } } }
@@ -195,12 +198,12 @@ function frame(now) {
   }
   const isHeat = heat && me === 'e' && !scene || (S.st === 'scene' && SCENES[S.sc].lines[S.i].cam === 'heat'); A.c.userData.glow.color.set(isHeat ? '#ff8a3a' : '#55ff7a'); A.c.userData.glow.intensity = isHeat ? 7 : 0;
   W.sync(S, t, dt, { ...mood, heat: isHeat, actor: A, grip: A.e.userData.grip, wait: push && t - push.t < 0.5 ? push.k : '', fp: scene || !playing ? null : me, dim: S.st === 'bad' ? 0 : mood.dim }); W.ceil.visible = !(S.st === 'scene' && SCENES[S.sc].lines[S.i].cam === 'top');
-  if (!playing) { cam.position.set(2.7 + Math.sin(t * 0.12) * 0.25, 1.5, 0.35); cam.lookAt(-0.6, 1.15, 0.1); cam.fov !== 58 && ((cam.fov = 58), cam.updateProjectionMatrix()); }
+  if (!playing) LOB.draw(t);
   else if (S.st === 'scene') sceneCam(SCENES[S.sc].lines[S.i].cam, t); else if (scene) sceneCam(S.st === 'bad' ? 'table' : 'study', t);
   else { const p = P[me], u = A[me].userData; const fv = (cam.aspect < 0.8 ? 74 : 66) - (p.ph && me === 'c' ? 12 : 0); if (Math.abs(cam.fov - fv) > 0.05) { cam.fov += (fv - cam.fov) * Math.min(1, dt * 12); cam.updateProjectionMatrix(); } cam.position.set(p.x, u.eye + 0.02 * Math.abs(Math.cos(u.w)), p.z); cam.rotation.set(p.pitch, p.ry + PI, 0, 'YXZ'); }
   cam.updateMatrixWorld(); pick();
   if (net && now - sendT > 60) { sendT = now; const p = P[me], v = [+p.x.toFixed(2), +p.z.toFixed(2), +p.ry.toFixed(2), p.ph], k = v.join(); if (k !== sync.k) { sync.k = k; net.set({ p: v }); } }
-  if (P.c.ph && me === 'c' && free()) cam.layers.enable(1); else cam.layers.disable(1); R.render(W.scene, cam);
+  if (P.c.ph && me === 'c' && free()) cam.layers.enable(1); else cam.layers.disable(1); if (playing || !frame.n) { R.render(W.scene, cam); frame.n = (frame.n || 0) + 1; }
   capT -= dt; if (capT <= 0) { const n = capQ.shift(); if (n) { $('capW').textContent = NAME[n[0]]; $('capT').textContent = n[1]; $('cap').hidden = false; capT = 1.6 + n[1].length * 0.085; } else if (!$('cap').hidden) $('cap').hidden = true; }
   if (open === 'note') { if (!drag) place(); else if (mateDrag) place(); } hud();
 }
