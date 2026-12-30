@@ -2,6 +2,8 @@
 
 치에와 에비나가 함께 갇힌 저택에서, 서로 다른 것을 보고 말로 전해 푸는 2인 협동 3D 방탈출. 지금은 챕터 1(응접실) 데모.
 
+플레이: https://kamikomori.pages.dev (main에 푸시하면 자동으로 배포된다)
+
 - `npm install` 후 `npm run dev`: http://localhost:8000
 - `npm run build`: `dist/`에 배포용 파일을 만든다
 
