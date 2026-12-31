@@ -1,3 +1,4 @@
+import { SCENES2, CAPS2, HINTS2, MOVES2 } from './script2.js';
 // 대본. who: c 치에, e 에비나, p 신관, 없으면 지문. cam: 카메라, fx: 연출
 export const SCENES = {
   c1: { next: 'p1', lines: [
@@ -124,3 +125,5 @@ export const MOVES = {
   c3: { 0: { c: 'reach', e: 'heart' }, 1: { e: 'wonder', c: 'idle' }, 3: { c: 'tilt' }, 4: { e: 'fanhi' }, 5: { c: 'oops' }, 6: { c: 'hip' }, 7: { e: 'fan' }, 8: { c: 'show' }, 9: { e: 'fanhi', c: 'tilt' }, 10: { e: 'idle' } },
   end: { 0: { c: 'chin', e: 'fan' }, 1: { e: 'close' }, 2: { c: 'alert', e: 'stern' }, 3: { c: 'lean' }, 4: { c: 'alert', e: 'guard', go: { e: [2.45, -0.45, PI / 2] } } },
 };
+
+Object.assign(SCENES, SCENES2); Object.assign(CAPS, CAPS2); Object.assign(HINTS, HINTS2); Object.assign(MOVES, MOVES2);

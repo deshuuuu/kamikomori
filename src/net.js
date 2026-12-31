@@ -1,12 +1,13 @@
 // 웹판 통신. 방 코드로 서로를 찾은 뒤에는 두 브라우저가 직접 주고받는다(WebRTC).
 // net.js와 같은 모양(connect, join, valid)이라 게임 쪽 코드는 그대로다.
 import { Peer } from 'peerjs';
+import { valid2 } from './rules2.js';
 export const HELP = '연결하지 못했어요. 인터넷 연결을 확인하고 다시 시도해 주세요.';
 export const INVITE = '상대를 기다리는 중이에요. 초대 링크를 보내면 상대가 열자마자 이 방으로 들어와요.';
 const OPT = () => ({ debug: 0, ...(globalThis.__PEER || {}), config: { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun.cloudflare.com:3478' }] } });
 export async function connect() { if (!globalThis.RTCPeerConnection) throw new Error('none'); return {}; }
 export async function join(_, code, first, onLost) {
-  const hostId = 'kamikomori-v1-' + code.toLowerCase(), me = Math.random().toString(36).slice(2), mine = { g: code, t: Date.now(), ...first };
+  const hostId = 'kamikomori-v2-' + code.toLowerCase(), me = Math.random().toString(36).slice(2), mine = { g: code, t: Date.now(), ...first };
   let peer = null, link = null, mate = null, stop = false, timer = 0, round = 0, dirty = false, ever = false, full = false;
   const push = () => { dirty = true; if (!timer) timer = setTimeout(() => { timer = 0; if (dirty && link?.open) { dirty = false; try { link.send({ id: me, up: Date.now() - mine.t, p: mine }); } catch { /* 다음 갱신에서 보낸다 */ } } }, 33); };
   const drop = (c) => { if (link !== c) return; link = null; mate = null; if (!stop) again(400); };
@@ -27,9 +28,9 @@ export async function join(_, code, first, onLost) {
   return { t: mine.t, set(p) { for (const k in p) p[k] === null ? delete mine[k] : (mine[k] = p[k]); push(); }, peers() { const L = [self]; if (mate && link?.open && mate.presence.g === code && typeof mate.presence.t === 'number') L.push(mate); if (full && !mate) L.push({ ...self, sameTab: false, presence: {} }, { ...self, sameTab: false, presence: {} }); return L.sort((a, b) => (a.presence.t ?? 1e15) - (b.presence.t ?? 1e15) || (a.peer < b.peer ? -1 : 1)); }, connected: () => !!link?.open, leave: bye };
 }
 export const invite = (c) => location.origin + location.pathname + '?room=' + c.toLowerCase(), atRoom = (c) => { try { history.replaceState(null, '', c ? invite(c) : location.pathname); } catch { /* 주소는 없어도 된다 */ } };
-const ST = ['lobby', 'scene', 'p1', 'p2', 'p3', 'p4', 'bad', 'end'], num = (x) => typeof x === 'number' && isFinite(x), arr = (a, n, f = num) => Array.isArray(a) && a.length === n && a.every(f);
+const ST = ['lobby', 'scene', 'p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7', 'p8', 'bad', 'end'], num = (x) => typeof x === 'number' && isFinite(x), arr = (a, n, f = num) => Array.isArray(a) && a.length === n && a.every(f);
 const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 export function valid(S, SCENES) { // 남이 보낸 상태는 모양을 확인하고 쓴다
-  return !!S && typeof S === 'object' && num(S.v) && ST.includes(S.st) && (S.sc === '' || (typeof S.sc === 'string' && has(SCENES, S.sc))) && num(S.i) && S.i >= 0 && (S.st !== 'scene' || (S.sc && S.i < SCENES[S.sc].lines.length)) && typeof S.ok === 'string' && typeof S.once === 'string' && arr(S.ev, 2, (x) => num(x) || typeof x === 'string') && !!S.a && num(S.a.c) && num(S.a.e)
+  return !!S && typeof S === 'object' && (S.ch === 1 || S.ch === undefined || (S.ch === 2 && (S.st === 'lobby' || valid2(S.z)))) && num(S.v) && ST.includes(S.st) && (S.sc === '' || (typeof S.sc === 'string' && has(SCENES, S.sc))) && num(S.i) && S.i >= 0 && (S.st !== 'scene' || (S.sc && S.i < SCENES[S.sc].lines.length)) && typeof S.ok === 'string' && typeof S.once === 'string' && arr(S.ev, 2, (x) => num(x) || typeof x === 'string') && !!S.a && num(S.a.c) && num(S.a.e)
     && arr(S.pc, 4) && arr(S.tl, 4, (x) => [0, 1, 2, 3].includes(x)) && arr(S.pk, 4) && arr(S.cup, 4, (x) => ['s', 'c', 'e', 0, 1, 2, 3].includes(x)) && arr(S.note, 4, (p) => p && num(p.x) && num(p.y) && num(p.r)) && (S.real === 0 || S.real === 1) && ['lift', 'rest', 'gr', 'hold', 'dr', 'seq'].every((k) => num(S[k])) && !!S.hint && typeof S.hint === 'object';
 }
