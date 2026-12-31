@@ -68,7 +68,7 @@ $('art').append(W.art); W.art.setAttribute('role', 'img'); W.art.setAttribute('a
 GLY.map((g, k) => ({ g, k })).sort((a, b) => [2, 0, 3, 1].indexOf(a.k) - [2, 0, 3, 1].indexOf(b.k)).forEach(({ g, k }) => { const f = document.createElement('figure'), c = canvas(150, 150, (x) => glyph(x, k, 75, 75, 50)), t = document.createElement('figcaption'); t.textContent = g; f.append(c, t); $('glyphs').append(f); });
 function show(id) { const was = open; open = id; if (id) unlock(); else if (was) setTimeout(lock, 0); for (const k of ['note', 'pic', 'gly', 'read', 'book']) $('w-' + k).hidden = k !== id; $('veil').hidden = !id; if (id === 'note') board(); if (id) keys.clear(); if (id) $('w-' + id).querySelector('.x')?.focus({ preventScroll: true }); }
 document.querySelectorAll('.x').forEach((b) => { b.onclick = () => show(null); }); $('veil').onclick = (e) => { if (e.target === $('veil')) show(null); };
-const read = (t, s) => { $('readT').textContent = t; $('readS').textContent = s || ''; show('read'); };
+const read = (t, s, pic) => { $('readI').replaceChildren(...(pic ? [pic] : [])); $('readT').textContent = t; $('readS').textContent = s || ''; show('read'); };
 
 /* ---------- 조사할 수 있는 것들 ---------- */
 const SEAT = ['안쪽 방 쪽 자리', '해 뜨는 쪽 자리', '정원 쪽 자리', '해 지는 쪽 자리'];

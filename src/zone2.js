@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { SLOTS, SCX, DESK, CHEST, PED, SEALZ, ROPE, GAP, LIFT, shaftAt } from './world2.js';
 import { MEMORY, DISASTER } from './script2.js';
 import { touch, PASS } from './rules2.js';
+import { hand } from './draw2.js';
 import { makeSnake } from './snake.js';
 const PI = Math.PI, H = PI / 2, v3 = (x, y, z) => new THREE.Vector3(x, y, z);
 export const POS2 = { a1: { c: [-3.1, 0.12, H], e: [-2.7, -0.2, H] }, b2: { c: [0.62, -3.75, PI], e: [-0.45, -3.75, PI] }, thr: { c: [-0.5, -5.05, PI], e: [0.4, -5.3, PI] }, bad2: { c: [-0.5, -5.05, PI], e: [0, -9, PI] }, b3: { c: [-0.5, -5.05, PI], e: [0.2, -14.15, 0] }, mem2: { c: [-0.42, 0.52, PI], e: [-0.6, 0.7, PI] }, b4: { c: [-0.4, -15.1, PI], e: [0.5, -15.15, PI] } };
@@ -21,7 +22,7 @@ export function makeZone2(g) {
       }
       if (n === 'p5') {
         if (!c) { const d = P.c; add(d.x, q.up ? 1.5 : 1.0, d.z, q.up > 0 ? '치에를 내려놓는다' : q.rest > 0 ? `쉬는 중 (${Math.ceil(q.rest)}초)` : '꼬리로 치에를 들어 올린다', () => { if (q.up > 0) return g.send('down'); if (q.rest <= 0) { g.sfx.drag(); g.send('up'); } }, 1.8);
-          for (const b of q.bk) if (!b.ok && g.heat) { const s = SLOTS[b.s]; add(s.p[0], s.p[1], s.p[2], '온기를 살핀다', () => g.toast(`${HAND[b.g]} 책 세 권에 번져 있어 어느 책인지는 모르겠다.`), 3.4); }
+          for (const b of q.bk) if (!b.ok && g.heat) { const s = SLOTS[b.s]; add(s.p[0], s.p[1], s.p[2], '온기를 살핀다', () => g.read(HAND[b.g], '온기가 책 세 권에 번져 있어 어느 책인지는 모르겠다. 치에라면 먼지를 보고 알 수 있을지도 모른다.', hand(b.g)), 3.4); }
           if (!g.heat) for (const s of SLOTS) add(s.p[0], 1.6, s.p[2], '책장을 살핀다', () => g.toast('어딘가에 온기가 남아 있다. 열 감지를 켜면 보일 것 같다.'), 1.5); }
         else if (q.up > 0) { SLOTS.forEach((s, i) => [0, 1, 2].forEach((b) => { if (q.bk.some((k) => k.s === i && k.ok && k.b === b)) return; const o = (b - 1) * 0.062; add(s.p[0] + Math.cos(s.ry) * o, s.p[1], s.p[2] - Math.sin(s.ry) * o, '책을 만진다', () => g.book(i, b), 1.45); out[out.length - 1].book = [i, b]; })); }
         else for (const s of SLOTS) add(s.p[0], 1.6, s.p[2], '책장을 올려다본다', () => g.toast('천장 바로 아래 칸은 여기서 보이지 않는다. 더 높이 올라가야 한다.'), 1.5);
