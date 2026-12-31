@@ -3,7 +3,7 @@ import { SCENES } from './script.js';
 import { fresh2, act2, tick2, stage2 } from './rules2.js';
 const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 export const fresh = () => ({
-  v: 1, ch: 1, z: null, st: 'lobby', sc: '', i: 0, ok: '', back: '', ev: [0, ''], a: { c: 0, e: 0 },
+  v: 1, id: Math.floor(Math.random() * 1e9), ld: 0, ch: 1, z: null, st: 'lobby', sc: '', i: 0, ok: '', back: '', ev: [0, ''], a: { c: 0, e: 0 },
   sealed: 0, pc: [0, 1, 0, 1], cab: 0, lift: 0, rest: 0, grab: 0, gr: 0, // pc: 0 가려짐 1 드러남 2 주움. 방석, 구멍, 장식장, 이불장
   note: shuffle([0, 1, 2, 3]).map((k, n) => ({ x: 130 + (n % 2) * 340, y: 90 + Math.floor(n / 2) * 200, r: [1, 2, 3, 2][k] })), nd: 0,
   tl: shuffle([0, 1, 2, 3]), pk: [0, 0, 0, 0], seq: 0, tip1: 0, e1: 0, e2: 0, // 글자: 바람 불 물 땅

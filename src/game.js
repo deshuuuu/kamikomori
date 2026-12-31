@@ -6,10 +6,10 @@ import { makeWorld, makeActor, SEATS, BOX, LEVER, TAL, FIRE } from './world.js';
 import { makeWorld2 } from './world2.js';
 import { makeZone2 } from './zone2.js';
 import { SYM, GLY, NW, STRIP, noteStrip, glyph, canvas } from './draw.js';
-import { connect, join, valid, HELP, INVITE, invite, atRoom } from './net.js';
+import { connect, join, valid, HELP, INVITE, invite, atRoom, DEV } from './net.js';
 import * as BGM from './music.js';
 const $ = (i) => document.getElementById(i), PI = Math.PI, NAME = { c: '치에', e: '에비나', p: '신관', y: '젊은 신관' }, other = (r) => (r === 'c' ? 'e' : 'c');
-const store = { get(k) { try { return JSON.parse(localStorage.getItem('mansion1:' + k)); } catch { return null; } }, set(k, v) { try { localStorage.setItem('mansion1:' + k, JSON.stringify(v)); } catch { /* 저장이 막힌 브라우저 */ } } };
+const store = { get(k) { try { return JSON.parse(localStorage.getItem('mansion1:' + k)); } catch { return null; } }, set(k, v) { try { localStorage.setItem('mansion1:' + k, JSON.stringify(v)); return true; } catch { return false; /* 저장이 막힌 브라우저 */ } } };
 
 /* ---------- 소리 ---------- */
 let ac = null; const audio = () => { try { ac ||= new AudioContext(); if (ac.state === 'suspended') ac.resume(); BGM.start(ac); } catch { ac = null; } return ac; };
@@ -22,8 +22,9 @@ let S = fresh(), me = 'c', solo = false, owner = false, net = null, code = '', p
 const P = { c: { x: 0, z: 1.9, ry: PI, pitch: 0, ph: 0 }, e: { x: 0, z: -1.4, ry: 0, pitch: 0, ph: 0 } }, G = { c: { x: 0, z: 1.9, ry: PI }, e: { x: 0, z: -1.4, ry: 0 } };
 const reach = { c: 0, e: 0 }, WALK = { c: null, e: null }, PO = { c: 'idle', e: 'idle' };
 const send = (type, x) => { // 내 행동. 상태를 맡았으면 바로, 아니면 상대에게
-  if (authority) { act(S, me, type, x, solo); changed(); } else { queue.push([++nAct, type, x ?? null]); queue = queue.slice(-20); net.set({ q: queue }); }
+  if (authority) { take(me, type, x, solo); changed(); } else { queue.push([++nAct, type, x ?? null]); queue = queue.slice(-20); net.set({ q: queue }); }
 };
+const take = (r, type, x, alone) => (type === 'load' ? restore(x) : act(S, r, type, x, alone));
 function changed() { S.v++; if (net) net.set({ S }); const n = Date.now(); if (n - saveT > 400 || S.st === 'end') { saveT = n; store.set(solo ? 'solo' : 'r' + code, S); } }
 function sync() { // 온라인: 누가 상태를 맡는지, 상대의 행동과 위치
   const ps = net.peers(); if (!ps.length) return;
@@ -35,7 +36,7 @@ function sync() { // 온라인: 누가 상태를 맡는지, 상대의 행동과 
   if (r && r !== me) {
     if (Array.isArray(m.p) && m.p.length === 4 && m.p.every(Number.isFinite)) { const g = G[r]; [g.x, g.z, g.ry] = m.p; P[r].ph = m.p[3]; }
     if (Number.isFinite(m.k) && m.k !== heard.k) { if (heard.k !== undefined) reach[r] = performance.now(); heard.k = m.k; }
-    if (authority && Array.isArray(m.q)) { let n = 0; for (const q of m.q.slice(0, 20)) if (Array.isArray(q) && Number.isFinite(q[0]) && q[0] > S.a[r] && typeof q[1] === 'string') { S.a[r] = q[0]; if ((q[1] !== 'next' && q[1] !== 'skip') || !lead()) try { act(S, r, q[1], q[2], false); } catch { /* 잘못된 행동은 버린다 */ } n++; } if (n) changed(); }
+    if (authority && Array.isArray(m.q)) { let n = 0; for (const q of m.q.slice(0, 20)) if (Array.isArray(q) && Number.isFinite(q[0]) && q[0] > S.a[r] && typeof q[1] === 'string') { S.a[r] = q[0]; if (!['next', 'skip', 'load'].includes(q[1]) || !lead()) try { take(r, q[1], q[2], false); } catch { /* 잘못된 행동은 버린다 */ } n++; } if (n) changed(); }
     if (Array.isArray(m.m) && Number.isFinite(m.m[0]) && m.m[0] !== heard.m) { const f = heard.m === undefined && !playing; heard.m = m.m[0]; if (!f && typeof m.m[1] === 'string') chat(r, m.m[1].slice(0, 200)); }
     mateDrag = Array.isArray(m.d) && m.d.length === 4 && m.d.every(Number.isFinite) && m.d[0] >= 0 && m.d[0] < 4 ? m.d : null;
   }
@@ -54,6 +55,7 @@ let toastT = 0; const toast = (t) => { $('toast').textContent = t; $('toast').hi
 const tip = (t) => { $('tip').textContent = 'TIP: ' + t; $('tip').hidden = false; setTimeout(() => { $('tip').hidden = true; }, 9000); sfx.good(); };
 
 /* ---------- 겹쳐 뜨는 창: 쪽지, 그림, 글자판 ---------- */
+$('toast').before($('veil')); // 창은 처음 화면에서도 뜬다
 let open = null, drag = null, mateDrag = null, bs = 1; const BW = 900, BH = 520, strips = [0, 1, 2, 3].map(noteStrip);
 strips.forEach((c, i) => { c.className = 'strip'; c.dataset.i = i; c.tabIndex = 0; c.setAttribute('role', 'button'); c.setAttribute('aria-label', `찢어진 쪽지 ${i + 1}. 누르면 돌아가요`); $('board').append(c); });
 function board() { const w = Math.min(innerWidth - 24, 900, (innerHeight - 170) * (BW / BH)); bs = w / BW; $('board').style.width = w + 'px'; $('board').style.height = (w * BH) / BW + 'px'; if (open === 'note') place(); }
@@ -66,7 +68,7 @@ strips.forEach((c, i) => {
 });
 $('art').append(W.art); W.art.setAttribute('role', 'img'); W.art.setAttribute('aria-label', '위에서 내려다본 그림. 상 둘레에 얼굴이 긁힌 네 사람. 왼쪽 학 잔, 오른쪽 달 잔, 아래 솔 잔, 위 파도 잔');
 GLY.map((g, k) => ({ g, k })).sort((a, b) => [2, 0, 3, 1].indexOf(a.k) - [2, 0, 3, 1].indexOf(b.k)).forEach(({ g, k }) => { const f = document.createElement('figure'), c = canvas(150, 150, (x) => glyph(x, k, 75, 75, 50)), t = document.createElement('figcaption'); t.textContent = g; f.append(c, t); $('glyphs').append(f); });
-function show(id) { const was = open; open = id; if (id) unlock(); else if (was) setTimeout(lock, 0); for (const k of ['note', 'pic', 'gly', 'read', 'book']) $('w-' + k).hidden = k !== id; $('veil').hidden = !id; if (id === 'note') board(); if (id) keys.clear(); if (id) $('w-' + id).querySelector('.x')?.focus({ preventScroll: true }); }
+function show(id) { if (id !== 'save') sure = ''; const was = open; open = id; if (id) unlock(); else if (was) setTimeout(lock, 0); for (const k of ['note', 'pic', 'gly', 'read', 'book', 'save']) $('w-' + k).hidden = k !== id; $('veil').hidden = !id; if (id === 'note') board(); if (id) keys.clear(); if (id) $('w-' + id).querySelector('.x')?.focus({ preventScroll: true }); }
 document.querySelectorAll('.x').forEach((b) => { b.onclick = () => show(null); }); $('veil').onclick = (e) => { if (e.target === $('veil')) show(null); };
 const read = (t, s, pic) => { $('readI').replaceChildren(...(pic ? [pic] : [])); $('readT').textContent = t; $('readS').textContent = s || ''; show('read'); };
 
@@ -129,7 +131,7 @@ addEventListener('keydown', (e) => {
   const k = e.code; if (open) { if (open === 'book' && /^(Digit|Numpad)[123]$/.test(k)) { document.querySelector(`#w-book [data-g="${k.slice(-1) - 1}"]`).click(); return; } if (k === 'Escape' || (k === 'KeyE' && open !== 'note')) { show(null); e.preventDefault(); } return; }
   if (S.st === 'scene' && playing) { if ((k === 'Space' || k === 'Enter' || k === 'KeyE') && !e.repeat && document.activeElement?.tagName !== 'BUTTON') { next(); e.preventDefault(); } return; } if (!free()) return;
   if (/^(Key[WASD]|Arrow|Shift)/.test(k)) { keys.add(k); e.preventDefault(); } if (e.repeat) return;
-  if (k === 'BracketLeft' || k === 'BracketRight') { setSens(sens + (k === 'BracketLeft' ? -0.1 : 0.1)); toast(`시점 감도 ${sens.toFixed(1)}`); } if (k === 'KeyE') doAct(); if (k === 'KeyF') phone(!P.c.ph); if (k === 'Space') { e.preventDefault(); shoot(); } if (k === 'KeyQ') swap(); if (k === 'KeyG' && me === 'e' && !(S.ch === 2 && S.z)) show('gly'); if (k === 'KeyC' && (S.ch === 2 && !!S.z)) Z2.toggleDuck(); if (k === 'KeyV' && (S.ch === 2 && !!S.z)) Z2.toggleSmall(); if (k === 'KeyR') $('b-hint').click(); if (k === 'KeyM') $('b-bgm').click(); if (k === 'KeyH' && me === 'e' && (S.st === 'p4' || (S.ch === 2 && !!S.z))) heat = !heat; if (k === 'KeyT' && net) { e.preventDefault(); $('say').focus(); }
+  if (k === 'BracketLeft' || k === 'BracketRight') { setSens(sens + (k === 'BracketLeft' ? -0.1 : 0.1)); toast(`시점 감도 ${sens.toFixed(1)}`); } if (k === 'KeyE') doAct(); if (k === 'KeyF') phone(!P.c.ph); if (k === 'Space') { e.preventDefault(); shoot(); } if (k === 'KeyQ') swap(); if (k === 'KeyG' && me === 'e' && !(S.ch === 2 && S.z)) show('gly'); if (k === 'KeyC' && (S.ch === 2 && !!S.z)) Z2.toggleDuck(); if (k === 'KeyV' && (S.ch === 2 && !!S.z)) Z2.toggleSmall(); if (k === 'KeyR') $('b-hint').click(); if (k === 'KeyM') $('b-bgm').click(); if (k === 'KeyP' && keeper()) { e.preventDefault(); saves(); } if (k === 'KeyH' && me === 'e' && (S.st === 'p4' || (S.ch === 2 && !!S.z))) heat = !heat; if (k === 'KeyT' && net) { e.preventDefault(); $('say').focus(); }
 });
 addEventListener('keyup', (e) => keys.delete(e.code)); addEventListener('blur', () => keys.clear());
 cv.onclick = () => { if (!look && performance.now() - downT < 400) lock(); }; let downT = 0; cv.onpointerdown = (e) => { audio(); downT = performance.now(); if (typing()) document.activeElement.blur(); if (!free() || locked) return; if (e.pointerType === 'mouse' && !noLock) return; cv.setPointerCapture(e.pointerId); look = { id: e.pointerId, x: e.clientX, y: e.clientY, m: 0 }; };
@@ -162,9 +164,9 @@ function fx(k) { mood.mood = k === 'memory' ? 'memory' : k ? (['red', 'now'].inc
 /* ---------- 반복 ---------- */
 let lineT = 0, stepW = 0, T0 = performance.now(), sendT = 0, tickT = 0, bellT = 0, prev = { c: [0, 0], e: [0, 0] }, key = '';
 function follow() { // 상태가 바뀐 순간에 한 번씩 할 일
-  const k = S.st + S.sc + S.i; if (k !== key) {
+  const k = S.st + S.sc + S.i; if (k !== key) { if (keeper() && (/^p/.test(S.st) || (S.st === 'end' && S.ch === 1))) autosave();
     const was = key; key = k; lineT = 0; if (S.st === 'scene') { const l = SCENES[S.sc].lines[S.i]; if (S.i === 0) { $('tip').hidden = $('toast').hidden = true; mood = S.sealed ? { cold: 0 } : {}; show(null); P.c.ph = 0; heat = false; for (const r of ['c', 'e']) { const q = POS[S.sc][r]; WALK[r] = null; Object.assign(P[r], { x: q[0], z: q[1], ry: q[2], pitch: 0, y: 0 }); Object.assign(G[r], { x: q[0], z: q[1], ry: q[2] }); } } $('who').textContent = l.who ? NAME[l.who] : ''; $('who').hidden = !l.who; $('dlg').className = l.who ? 'd-' + l.who : 'd-n'; $('line').textContent = l.t; unlock(); { const mv = MOVES[S.sc] || {}, seq = was === 'scene' + S.sc + (S.i - 1); for (let i = seq ? S.i : 0; i <= S.i; i++) { const m = mv[i]; if (!m) continue; for (const r of ['c', 'e']) { if (m[r]) PO[r] = m[r]; const g = m.go?.[r]; if (g) { if (i === S.i) WALK[r] = g; else { WALK[r] = null; Object.assign(P[r], { x: g[0], z: g[1], ry: g[2] }); } } } } } fx(l.fx); captions([]); }
-    else { if (S.st === 'bad') { const two = (S.ch === 2 && !!S.z); $('badT').textContent = two ? '길을 전하지 못했다' : '경고를 전하지 못했다'; $('badS').textContent = two ? '배드엔딩: 열린 문' : '배드엔딩: 닿지 않은 경고'; $('retry').textContent = two ? '복도 입구에서 다시 시도' : '봉인함 앞에서 다시 시도'; } $('black').hidden = true; mood = {}; if ((S.ch === 2 && !!S.z) && /^p/.test(S.st) && was) { keys.clear(); if (was.startsWith('scene') || was.startsWith('bad')) Z2.enter(was); } A.e.userData.glow.intensity = 0; if (was.startsWith('scene')) { keys.clear(); if (S.st === 'p3' || S.st === 'p1') for (const r of ['c', 'e']) Object.assign(G[r], { x: P[r].x, z: P[r].z, ry: P[r].ry }); } if (S.st === 'p3' && was === 'p20') tip('익숙한 물건은 다시 한번 살펴보세요.'); if (S.st === 'end') { const two = (S.ch === 2 && !!S.z), a = two ? S.z.e3 : S.e1, b = two ? S.z.e4 : S.e2, n = a + b; $('endT').textContent = `${(S.ch === 2 && !!S.z) ? 2 : 1}구역 끝`; $('endS').textContent = two ? '데모는 여기까지예요. 다음은 물이 지키는 문이에요. 플레이해 줘서 고마워요.' : '다음은 서재예요.'; $('nextch').hidden = two; $('ev').textContent = `찾은 증거 ${n}/2`; $('evs').replaceChildren(...(two ? [[a, '기록: 볼펜으로 쓴 작년 장부'], [b, '기억: 붓통 안에서 들은 이야기']] : [[a, '기록: 작년 날짜가 적힌 부적'], [b, '기억: 신관들과 차를 마시던 밤']]).map(([o, t]) => { const li = document.createElement('li'); li.textContent = o ? t : '아직 찾지 못한 증거'; li.className = o ? 'got' : ''; return li; })); } }
+    else { if (S.st === 'bad') { const two = (S.ch === 2 && !!S.z); $('badT').textContent = two ? '길을 전하지 못했다' : '경고를 전하지 못했다'; $('badS').textContent = two ? '배드엔딩: 열린 문' : '배드엔딩: 닿지 않은 경고'; $('retry').textContent = two ? '복도 입구에서 다시 시도' : '봉인함 앞에서 다시 시도'; } $('black').hidden = true; mood = {}; if ((S.ch === 2 && !!S.z) && /^p/.test(S.st) && was) { keys.clear(); if (was.startsWith('scene') || was.startsWith('bad')) Z2.enter(was); } A.e.userData.glow.intensity = 0; if (was.startsWith('scene')) { keys.clear(); if (S.st === 'p3' || S.st === 'p1') for (const r of ['c', 'e']) Object.assign(G[r], { x: P[r].x, z: P[r].z, ry: P[r].ry }); } if (S.st === 'p3' && was === 'p20') tip('익숙한 물건은 다시 한번 살펴보세요.'); if (S.st === 'end') { const two = (S.ch === 2 && !!S.z), a = two ? S.z.e3 : S.e1, b = two ? S.z.e4 : S.e2, n = a + b; $('endT').textContent = `${(S.ch === 2 && !!S.z) ? 2 : 1}구역 끝`; $('endS').textContent = two ? (DEV ? '다음은 물이 지키는 문이에요. 아직 만드는 중이에요.' : '데모는 여기까지예요. 다음은 물이 지키는 문이에요. 플레이해 줘서 고마워요.') : '다음은 서재예요.'; $('nextch').hidden = two; $('ev').textContent = `찾은 증거 ${n}/2`; $('evs').replaceChildren(...(two ? [[a, '기록: 볼펜으로 쓴 작년 장부'], [b, '기억: 붓통 안에서 들은 이야기']] : [[a, '기록: 작년 날짜가 적힌 부적'], [b, '기억: 신관들과 차를 마시던 밤']]).map(([o, t]) => { const li = document.createElement('li'); li.textContent = o ? t : '아직 찾지 못한 증거'; li.className = o ? 'got' : ''; return li; })); } }
   }
   if (S.ev[0] !== lastEv) { lastEv = S.ev[0]; const e = S.ev[1]; if (CAPS[e]) captions(CAPS[e]); if (['note', 'open', 'boxes', 'ev1', 'all4', 'bookok', 'shelf', 'ev3'].includes(e)) sfx.good(); if (['hot', 'cupbad', 'drawbad', 'bookbad', 'bookdust', 'booknone', 'slbad', 'late', 'fall', 'fall2'].includes(e)) sfx.bad(); if (e === 'peel' || e === '') sfx.paper(); if (e === 'note') setTimeout(() => open === 'note' && place(), 50); }
   if (S.tip1 && seenKey !== 'tip1' && S.st === 'p1') { seenKey = 'tip1'; if (S.seq === 0 && !S.e1) tip('신관들의 물건을 사진으로 남겨 보세요.'); }
@@ -173,7 +175,7 @@ function hud() {
   const two = (S.ch === 2 && !!S.z), f = playing && /^p[1-8]$/.test(S.st), c = me === 'c', b = (id, on) => { if ($(id).hidden === on) $(id).hidden = !on; };
   b('menu', !playing); b('hud', f); b('scene', playing && S.st === 'scene'); b('bad', playing && S.st === 'bad'); b('end', playing && S.st === 'end');
   if (S.st === 'scene') { const w = !lead(); $('next').disabled = w; $('next').textContent = w ? '방장이 넘기는 중' : '다음'; $('skip').hidden = w; }
-  if (!f) return; b('b-act', !!cur && !open); if (cur && $('b-act').lastChild.textContent !== cur.l) $('b-act').lastChild.textContent = cur.l; b('b-phone', c && !!S.sealed); $('b-phone').setAttribute('aria-pressed', !!P.c.ph); b('b-gly', !c && !two); b('b-heat', !c && (S.st === 'p4' || two)); b('b-duck', two && !c && S.st === 'p7'); b('b-small', two && !c && S.st === 'p8' && !S.z.in); $('b-duck').setAttribute('aria-pressed', two && Z2.duck); $('b-small').setAttribute('aria-pressed', two && !!S.z.sm); b('inset', two && Z2.inset); $('b-heat').setAttribute('aria-pressed', heat); b('b-swap', solo); b('chat', !!net); b('phone', c && !!P.c.ph && !open); b('dot', !open && !touch); b('resume', !touch && !locked && !noLock && !open && !typing()); b('help', !touch);
+  if (!f) return; b('b-act', !!cur && !open); if (cur && $('b-act').lastChild.textContent !== cur.l) $('b-act').lastChild.textContent = cur.l; b('b-phone', c && !!S.sealed); $('b-phone').setAttribute('aria-pressed', !!P.c.ph); b('b-gly', !c && !two); b('b-heat', !c && (S.st === 'p4' || two)); b('b-duck', two && !c && S.st === 'p7'); b('b-small', two && !c && S.st === 'p8' && !S.z.in); $('b-duck').setAttribute('aria-pressed', two && Z2.duck); $('b-small').setAttribute('aria-pressed', two && !!S.z.sm); b('inset', two && Z2.inset); $('b-heat').setAttribute('aria-pressed', heat); b('b-swap', solo); b('b-save', keeper()); b('chat', !!net); b('phone', c && !!P.c.ph && !open); b('dot', !open && !touch); b('resume', !touch && !locked && !noLock && !open && !typing()); b('help', !touch);
   $('role').textContent = NAME[me]; $('goal').textContent = two ? Z2.goal() : { find: `흩어진 쪽지를 찾기 (${S.pc.filter((x) => x === 2).length}/4)`, join: '상 위에서 쪽지를 맞추기', peel: `부적을 순서대로 떼기 (${S.seq}/4)`, cups: '찻잔을 원래 자리에 놓기', seal: '진짜 봉인함을 열기', fire: `서랍을 순서대로 열기 (${S.dr}/4)` }[stage(S)] || '';
   const g = two ? Z2.gauge() : S.lift > 0 && !c ? ['남은 힘', S.lift / 10] : S.grab && c ? ['손을 뻗는 중', S.gr / 2.4] : S.hold > 0 ? ['함께 버티기', S.hold / 3] : null; b('gauge', !!g); if (g) { $('gauge').firstElementChild.textContent = g[0]; $('gauge').lastElementChild.style.setProperty('--v', g[1]); }
 }
@@ -192,6 +194,8 @@ const LOB = makeLobby($('menu'));
 function frame(now) {
   const dt = Math.min(0.05, (now - T0) / 1000), real = Math.min(1, (now - T0) / 1000), t = now / 1000; T0 = now;
   if (net) sync(); if (playing && authority && real > 0) { if (tick(S, real, solo)) { tickT += real; if (tickT > 0.12 || !/^p/.test(S.st)) { tickT = 0; changed(); } } }
+  if (playing && (S.ld || 0) !== ldSeen) { show(null); keys.clear(); hold = was = push = turn = null; heat = false; P.c.ph = 0; captions([]); begin(); } // 방장이 게임 도중에 불러왔다
+  if (playing && keeper() && now - autoT > 5000) { autoT = now; if (/^p/.test(S.st)) autosave(); }
   zone(); if (playing) follow(); if (playing) { if (was) for (const k of ['cab', 'tb']) if (S[k] && !was[k]) push = { k, t }; was = { cab: S.cab, tb: S.tb }; } else was = null; if (push && t - push.t > 1.9) push = null; const scene = S.st === 'scene' || S.st === 'bad' || S.st === 'end';
   if (free()) { // 걷기
     const p = P[me]; let f = (keys.has('KeyW') || keys.has('ArrowUp') ? 1 : 0) - (keys.has('KeyS') || keys.has('ArrowDown') ? 1 : 0), s = (keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0) - (keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0); if (stick) { f = -stick.y; s = stick.x; } const l = Math.hypot(f, s); if (l > 1) { f /= l; s /= l; }
@@ -223,23 +227,44 @@ function frame(now) {
   if (open === 'note') { if (!drag) place(); else if (mateDrag) place(); } hud();
 }
 
+/* ---------- 저장과 불러오기 ----------
+   방장의 브라우저에만 남는다. 0 자동, 1 지난 판의 자동, 2~4 직접 저장 */
+let pending = null, ldSeen = 0, autoT = 0; const keeper = () => solo || (!!net && owner);
+const slots = () => { const L = store.get('saves'); return [0, 1, 2, 3, 4].map((i) => (Array.isArray(L) && L[i] && Number.isFinite(L[i].at) && valid(L[i].S, SCENES) && (/^p[1-8]$/.test(L[i].S.st) || L[i].S.st === 'end') ? L[i] : null)); };
+const PLACE = { find: '흩어진 쪽지 찾기', join: '쪽지 맞추기', peel: '부적 떼기', cups: '찻잔 놓기', seal: '봉인함 열기', fire: '서랍 열기', shelf: '온기가 남은 책장', scroll: '족자와 종이', thread: '보이지 않는 실', hands: '두 번째 봉인', gap: '책장 뒤의 틈' };
+const where = (s) => `${s.ch === 2 ? '2구역 서재' : '1구역 응접실'}, ${s.st === 'end' ? '구역 끝' : PLACE[stage(s)] || ''}`;
+function pack() { const s = structuredClone(S); Object.assign(s, { hc: 0, he: 0, hold: 0, grab: 0, gr: 0, lift: 0, rest: 0 }); if (s.z) Object.assign(s.z, { up: 0, rest: 0, hc: 0, he: 0, hold: 0, win: 0, pin: 0, in: 0, lv: 0, sec: s.z.sec >= 5 ? 5 : 0 }); return s; }
+function put(i) { const L = slots(); L[i] = { at: Date.now(), S: pack() }; return store.set('saves', L); }
+function autosave() { autoT = performance.now(); const L = slots(); if (L[0] && L[0].S.id !== S.id) { L[1] = L[0]; store.set('saves', L); } put(0); }
+function restore(x) { if (!valid(x, SCENES) || !/^(p[1-8]|end)$/.test(x.st)) return; const { a, v, ev, ld } = S; S = Object.assign(structuredClone(x), { a, v, ev: [ev[0] + 1, ''], ld: (ld || 0) + 1 }); }
+const picked = () => { $('picked').textContent = pending ? `불러온 저장: ${where(pending)}` : ''; $('picked').hidden = !pending; $('make').textContent = pending ? '같이 하기: 이어서 방 만들기' : '같이 하기: 방 만들기'; };
+let sure = ''; function saves(msg = '') { // 목록 창. 덮어쓰기와 불러오기는 한 번 더 눌러야 된다
+  const live = playing && keeper(), L = slots(), names = ['자동 저장', '지난 판의 자동 저장', '저장 1', '저장 2', '저장 3']; $('saveMsg').textContent = msg || (live ? '이 브라우저에만 저장돼요. 불러오면 상대도 같은 곳으로 가요.' : '이어서 할 저장을 고르세요.');
+  $('slots').replaceChildren(...L.map((o, i) => { if (i < 2 && !o) return null; const li = document.createElement('li'), d = document.createElement('div'), b = document.createElement('b'), s = document.createElement('span'), r = document.createElement('div'); r.className = 'row'; b.textContent = names[i]; s.textContent = o ? `${where(o.S)}. ${new Date(o.at).toLocaleString('ko-KR', { month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' })}` : '비어 있음'; d.append(b, s);
+    const btn = (id, t, ask, f) => { const e = document.createElement('button'); e.dataset.s = id; e.textContent = sure === id ? ask : t; if (sure === id) e.className = 'main'; e.onclick = () => { if (ask && sure !== id) { sure = id; saves(); } else { sure = ''; f(); } $('slots').querySelector(`[data-s="${id}"]`)?.focus({ preventScroll: true }); }; r.append(e); };
+    if (live && i > 1) btn('s' + i, '저장', o ? '덮어쓸까요?' : '', () => saves(put(i) ? `${names[i]}에 저장했어요.` : '이 브라우저에서는 저장이 막혀 있어요.'));
+    if (o) btn('l' + i, '불러오기', live ? '지금 불러올까요?' : '', () => { show(null); if (live) { send('load', o.S); toast('저장한 곳에서 다시 시작한다.'); } else { pending = o.S; picked(); if (!DEV) $('make').click(); } }); li.append(d, r); return li; }).filter(Boolean));
+  if (open !== 'save') show('save');
+}
+$('b-save').onclick = () => saves(); $('loadm').onclick = () => { sure = ''; saves(); };
+
 /* ---------- 시작 화면 ---------- */
 let lobby = null; const status = (t) => { $('stat').textContent = t; };
 const roleBtns = () => { for (const b of $('roles').children) b.setAttribute('aria-pressed', b.dataset.r === me); };
 $('roles').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; me = b.dataset.r; roleBtns(); net?.set({ role: me }); };
-function begin() { playing = true; lastEv = S.ev[0]; seenKey = S.tip1 ? 'tip1' : ''; key = ''; if (!code) atRoom(''); if ((S.ch === 2 && !!S.z) && /^p/.test(S.st)) { Z2.spawn(); G.c = Object.assign(G.c, { x: P.c.x, z: P.c.z, ry: P.c.ry }); Object.assign(G.e, { x: P.e.x, z: P.e.z, ry: P.e.ry }); } else if (/^p/.test(S.st)) { const far = S.st === 'p2' ? 1.4 : 0; Object.assign(P.c, { x: -1.2, z: 1.7 - far * 0.2, ry: PI }); Object.assign(P.e, { x: 1.9, z: 1.75, ry: PI }); Object.assign(G.c, P.c); Object.assign(G.e, P.e); } $('stage').focus?.(); }
-function leave() { playing = false; net?.leave(); net = null; code = ''; atRoom(''); authority = true; queue = []; S = fresh(); clearInterval(lobby); $('mate').hidden = true; screen('main'); show(null); captions([]); }
-$('solo').onclick = () => { audio(); solo = true; me = 'c'; const o = store.get('solo'); S = valid(o, SCENES) && o.st !== 'end' && o.st !== 'lobby' ? o : fresh(); if (S.st === 'lobby') { act(S, 'c', 'chapter', chap, true); act(S, 'c', 'start', null, true); } begin(); };
-let chap = store.get('chap') === 2 ? 2 : 1; const chapters = () => { const n = net ? (S.ch || 1) : chap, can = !net || (lead() && S.st === 'lobby'); document.querySelectorAll('[data-ch]').forEach((b) => { b.setAttribute('aria-pressed', +b.dataset.ch === n); b.disabled = !can; }); }; document.querySelectorAll('[data-ch]').forEach((b) => { b.onclick = () => { chap = +b.dataset.ch; store.set('chap', chap); if (net) send('chapter', chap); chapters(); }; }); $('nextch').onclick = () => { audio(); send('ch2'); };
+function begin() { playing = true; ldSeen = S.ld || 0; lastEv = S.ev[0]; seenKey = S.tip1 ? 'tip1' : ''; key = ''; if (!code) atRoom(''); if ((S.ch === 2 && !!S.z) && /^p/.test(S.st)) { Z2.spawn(); G.c = Object.assign(G.c, { x: P.c.x, z: P.c.z, ry: P.c.ry }); Object.assign(G.e, { x: P.e.x, z: P.e.z, ry: P.e.ry }); } else if (/^p/.test(S.st)) { const far = S.st === 'p2' ? 1.4 : 0; Object.assign(P.c, { x: -1.2, z: 1.7 - far * 0.2, ry: PI }); Object.assign(P.e, { x: 1.9, z: 1.75, ry: PI }); Object.assign(G.c, P.c); Object.assign(G.e, P.e); } $('stage').focus?.(); }
+function leave() { unlock(); if (playing && keeper() && /^p/.test(S.st)) autosave(); pending = null; playing = false; net?.leave(); net = null; code = ''; atRoom(''); authority = true; queue = []; S = fresh(); clearInterval(lobby); $('mate').hidden = $('toast').hidden = true; screen('main'); show(null); captions([]); }
+$('solo').onclick = () => { audio(); solo = true; me = 'c'; const o = pending || store.get('solo'); pending = null; S = valid(o, SCENES) && o.st !== 'end' && o.st !== 'lobby' ? o : fresh(); if (S.st === 'lobby') { act(S, 'c', 'chapter', chap, true); act(S, 'c', 'start', null, true); } begin(); };
+let chap = DEV && store.get('chap') === 2 ? 2 : 1; const chapters = () => { const n = net ? (S.ch || 1) : chap, can = !net || (lead() && S.st === 'lobby'); document.querySelectorAll('[data-ch]').forEach((b) => { b.setAttribute('aria-pressed', +b.dataset.ch === n); b.disabled = !can; }); }; document.querySelectorAll('[data-ch]').forEach((b) => { b.onclick = () => { chap = +b.dataset.ch; store.set('chap', chap); if (net) send('chapter', chap); chapters(); }; }); $('nextch').onclick = () => { audio(); send('ch2'); };
 $('fresh').onclick = () => { store.set('solo', null); $('solo').click(); };
-const screen = (n) => { $('m-main').hidden = n !== 'main'; $('m-room').hidden = n !== 'room'; const o = store.get('solo'), h = valid(o, SCENES) && o.st !== 'end' && o.st !== 'lobby'; $('solo').textContent = h ? '혼자 하기: 이어서' : '혼자 하기'; $('fresh').hidden = !h; };
+const screen = (n) => { document.querySelectorAll('.dev').forEach((d) => { d.hidden = !DEV; }); $('loadm').hidden = !slots().some(Boolean); picked(); $('m-main').hidden = n !== 'main'; $('m-room').hidden = n !== 'room'; const o = store.get('solo'), h = valid(o, SCENES) && o.st !== 'end' && o.st !== 'lobby'; $('solo').textContent = h ? '혼자 시험하기: 이어서' : '혼자 시험하기'; $('fresh').hidden = !h; };
 async function room(c) {
   audio(); code = c; solo = false; screen('room'); $('code').textContent = c; $('go').disabled = true; status('방에 연결하는 중...'); owner = store.get('own') === c;
-  try { const r = await connect(); const o = store.get('r' + c); S = valid(o, SCENES) && o.st !== 'end' ? o : fresh(); authority = true; S.ch ||= 1; if (S.st === 'lobby' && owner) S.ch = chap; net = await join(r, c, { role: me, h: owner ? 1 : 0 }, () => { status('연결이 끊겼어요. 새로고침해 주세요.'); $('mate').textContent = '연결이 끊겼어요. 새로고침하고 같은 코드로 들어오면 이어져요.'; $('mate').hidden = false; }); if (code !== c) return; atRoom(c); }
+  try { const r = await connect(), held = owner && pending, o = held || store.get('r' + c); pending = null; S = valid(o, SCENES) && (o.st !== 'end' || held) ? o : fresh(); authority = true; S.ch ||= 1; if (S.st === 'lobby' && owner) S.ch = chap; net = await join(r, c, { role: me, h: owner ? 1 : 0, S }, () => { status('연결이 끊겼어요. 새로고침해 주세요.'); $('mate').textContent = '연결이 끊겼어요. 새로고침하고 같은 코드로 들어오면 이어져요.'; $('mate').hidden = false; }); if (code !== c) return; atRoom(c); }
   catch { status(HELP); return; }
   let was = 0; clearInterval(lobby); lobby = setInterval(() => { if (playing || !net) return clearInterval(lobby); const m = sync(), r = m?.presence.role; chapters(); const n = net.peers().length; if (m && !was && r === me && !authority) { me = other(me); roleBtns(); net.set({ role: me }); } was = !!m; const ok = m && r === other(me); $('go').disabled = !ok; $('go').textContent = S.st === 'lobby' ? '시작하기' : '이어서 하기'; status(n > 2 ? '이 방에는 이미 두 명이 있어요. 새 방을 만들어 주세요.' : !m ? INVITE : ok ? `상대가 ${NAME[r]}로 들어왔어요. 이야기는 ${lead() ? '방장인 내가' : '방장이'} 넘겨요.` : '둘이 같은 역할을 골랐어요. 한 명은 바꿔 주세요.'); if (m && ok && (S.st !== 'lobby' && m.presence.go)) begin(); }, 200);
 }
-$('go').onclick = () => { audio(); net.set({ go: 1 }); if (S.st === 'lobby') send('start'); begin(); };
+$('go').onclick = () => { audio(); net.set({ go: 1 }); if (S.st === 'lobby') send('start'); else if (authority) changed(); begin(); };
 $('make').onclick = () => { const c = Array.from({ length: 4 }, () => 'ABCDEFGHJKMNPQRSTUVWXYZ'[Math.floor(Math.random() * 23)]).join(''); store.set('own', c); room(c); };
 $('enter').onsubmit = (e) => { e.preventDefault(); const c = $('in').value.toUpperCase().replace(/[^A-Z]/g, ''); if (c.length !== 4) return void ($('inMsg').textContent = '코드는 영문 네 글자예요.'); $('inMsg').textContent = ''; room(c); };
 $('back').onclick = leave; $('quit').onclick = leave; 

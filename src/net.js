@@ -27,6 +27,7 @@ export async function join(_, code, first, onLost) {
   const self = { peer: me, isMe: true, sameTab: true, kind: 'viewer', get presence() { return mine; } }, bye = () => { stop = true; clearInterval(beat); clearTimeout(wait); link?.close(); peer?.destroy(); }; addEventListener('pagehide', bye);
   return { t: mine.t, set(p) { for (const k in p) p[k] === null ? delete mine[k] : (mine[k] = p[k]); push(); }, peers() { const L = [self]; if (mate && link?.open && mate.presence.g === code && typeof mate.presence.t === 'number') L.push(mate); if (full && !mate) L.push({ ...self, sameTab: false, presence: {} }, { ...self, sameTab: false, presence: {} }); return L.sort((a, b) => (a.presence.t ?? 1e15) - (b.presence.t ?? 1e15) || (a.peer < b.peer ? -1 : 1)); }, connected: () => !!link?.open, leave: bye };
 }
+export const DEV = false; // 공개판은 늘 1구역부터, 둘이서만 한다
 export const invite = (c) => location.origin + location.pathname + '?room=' + c.toLowerCase(), atRoom = (c) => { try { history.replaceState(null, '', c ? invite(c) : location.pathname); } catch { /* 주소는 없어도 된다 */ } };
 const ST = ['lobby', 'scene', 'p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7', 'p8', 'bad', 'end'], num = (x) => typeof x === 'number' && isFinite(x), arr = (a, n, f = num) => Array.isArray(a) && a.length === n && a.every(f);
 const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
