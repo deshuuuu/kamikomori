@@ -3,13 +3,13 @@ const sh = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floo
 export const fresh2 = () => { const g = sh([0, 1, 2, r3()]), a = r3(), b = r3(), c = r3(), d = r3(); return {
   up: 0, rest: 0, bk: sh([0, 1, 2, 3, 4, 5, 6, 7]).slice(0, 4).map((s, i) => ({ s, b: r3(), g: g[i], ok: 0 })), // 책: 자리, 셋 중 몇 번째, 손자국(0 당김 1 밀기 2 눕힘)
   wall: sh([0, 1, 2, 3]), sd: sh([0, 1, 2, 3]), sl: ['s', 's', 's', 's'], ink: 0, pg: 0, e3: 0, e4: 0, // wall: 자리마다 걸린 재앙, sd: 종이마다 적힌 날짜
-  seen: 0, pin: 0, tm: 0, g: [a, b, c, not(c), 0, d, not(d)], sec: 0, hc: 0, he: 0, win: 0, hold: 0,
+  seen: 0, pin: 0, tm: 0, g: [a, b, c, not(c), r3(), d, not(d)], sec: 0, hc: 0, he: 0, win: 0, hold: 0,
   sm: 0, in: 0, lv: 0, bar: [0, 0, 0, 0], rp: sh([0, 1, 2, 3]),
 }; };
-/* 복도의 실: 세로 실 커튼마다 빈틈이 하나씩 있고, duck이면 가로 실도 걸려 있다. 넷째 구간은 빈틈이 좌우로 움직인다 */
+/* 복도의 실: 세로 실 커튼마다 빈틈이 하나씩 있고, duck이면 가로 실도 걸려 있다. */
 export const HALF = 0.42, LANE = [-0.6, 0, 0.6], PASS = [-7.7, -9.05, -11.1, -12.45, -14.0];
-const CZ = [-7.05, -8.4, -9.55, -10.55, -11.8, -12.85, -13.75];
-export const curtains = (z, tm = z.tm) => CZ.map((c, i) => ({ z: c, gap: i === 4 ? 0.52 * Math.sin(tm * 0.6) : LANE[z.g[i]], duck: i === 1 || i === 6, move: i === 4 }));
+export const CZ = [-7.05, -8.4, -9.55, -10.55, -11.8, -12.85, -13.75];
+export const curtains = (z) => CZ.map((c, i) => ({ z: c, gap: LANE[z.g[i]], duck: i === 1 || i === 6 }));
 // 몸과 꼬리가 실에 닿았나. 0 멀다, 1 가깝다(방울), 2 닿았다
 export function touch(z, tm, e, duck, trail) { let n = 0; for (const c of curtains(z, tm)) { const d = Math.abs(e.z - c.z), off = Math.abs(e.x - c.gap), bad = off > HALF - 0.14 || (c.duck && !duck); if (d < 0.15 && bad) return 2; if (d < 0.5 && bad) n = 1; for (const p of trail) if (Math.abs(p.z - c.z) < 0.05 && Math.abs(p.x - c.gap) > HALF - 0.05) return 2; } return n; }
 export const stage2 = (S) => ({ p5: 'shelf', p6: 'scroll', p7: S.z.sec >= 5 ? 'hands' : 'thread', p8: 'gap' }[S.st]);
