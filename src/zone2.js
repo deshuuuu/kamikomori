@@ -10,7 +10,7 @@ export const POS2 = { a1: { c: [-3.1, 0.12, H], e: [-2.7, -0.2, H] }, b2: { c: [
 export function makeZone2(g) {
   const snake = makeSnake(), cam2 = new THREE.PerspectiveCamera(50, 1.35, 0.05, 40); cam2.layers.enable(1); let lvWas = -1, duck = false, trail = [], lastPass = 0, bellT = 0, pullI = -1, pullT = 0, pinAt = null, hold = null, eyeH = { c: 1.47, e: 1.73 }, tm0 = 0, tmAt = 0, tmV = -1, noT = -9, cs = [0, 0], es = 0, handT = 0;
   const z = () => g.S.z, L = () => (g.S.st === 'scene' ? g.S.i : 99), sc = () => (g.S.st === 'scene' ? g.S.sc : ''), tm = () => (g.authority ? z().tm : tm0 + (performance.now() - tmAt) / 1000);
-  const small = () => !!z().sm && !/^(b4)$/.test(sc()), HAND = ['손끝만 닿은 자국이다.', '손바닥 전체가 닿은 자국이다.', '양옆을 쥔 자국이다.'], COL = ['빨간', '노란', '초록', '파란'];
+  const small = () => !!z().sm && !/^(b4)$/.test(sc()), HAND = ['엄지와 네 손가락으로 양옆을 쥔 자국이다.', '손바닥 전체가 닿은 자국이다.', '두 손가락으로 짚은 자국이다.'], COL = ['빨간', '노란', '초록', '파란'];
   const Z = {
     POS: POS2, snake, attach(W) { W.scene.add(snake); },
     items() {
