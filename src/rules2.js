@@ -22,7 +22,7 @@ export function act2(S, r, type, x, solo, { say, first, play }) {
     if (type === 'down' && z.up > 0) { z.up = 0; z.rest = 1; return; }
     if (type === 'book' && c && z.up > 0 && x) {
       const b = z.bk.find((q) => q.s === x.s); if (b?.ok) return;
-      if (b && b.b === x.b && b.g === x.g) { b.ok = 1; if (z.bk.every((q) => q.ok)) { z.up = 0; S.st = 'p6'; say(S, 'shelf'); } else say(S, 'bookok'); } else { z.up = 0; z.rest = 5; say(S, 'bookbad'); }
+      if (b && b.b === x.b && b.g === x.g) { b.ok = 1; if (z.bk.every((q) => q.ok)) { z.up = 0; S.st = 'p6'; say(S, 'shelf'); } else say(S, 'bookok'); } else if (!b || b.b !== x.b) say(S, b ? 'bookdust' : 'booknone'); else { z.up = 0; z.rest = 5; say(S, 'bookbad'); } // 책을 잘못 고르면 알려만 주고, 동작이 틀리면 내려온다
     } return;
   }
   if (S.st === 'p6') {
